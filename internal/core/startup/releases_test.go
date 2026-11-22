@@ -40,16 +40,19 @@ func TestSelectLatestCompatibleRelease(t *testing.T) {
 	tests := []struct {
 		name     string
 		version  string
+		override string
 		reqType  string
 		wantDate string
 	}{
-		{"nightly CLI takes the newest nightly of its major version", "2027.1-nightly", "eap", "2026-11-26"},
-		{"nightly CLI takes it whatever the requested type", "2027.1-nightly", "release", "2026-11-26"},
-		{"regular CLI takes the release of its version", "2026.3.1", "release", "2026-11-02"},
-		{"regular CLI takes the EAP of its version", "2026.3.1", "eap", "2026-11-01"},
+		{"nightly CLI takes the newest nightly of its major version", "2027.1-nightly", "", "eap", "2026-11-26"},
+		{"nightly CLI takes it whatever the requested type", "2027.1-nightly", "", "release", "2026-11-26"},
+		{"explicit version overrides the nightly CLI stamp", "2027.2-nightly", "2027.1", "eap", "2026-11-26"},
+		{"regular CLI takes the release of its version", "2026.3.1", "", "release", "2026-11-02"},
+		{"regular CLI takes the EAP of its version", "2026.3.1", "", "eap", "2026-11-01"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("QD_PRODUCT_INTERNAL_VERSION", tt.override)
 			previous := version.Version
 			version.Version = tt.version
 			t.Cleanup(func() { version.Version = previous })

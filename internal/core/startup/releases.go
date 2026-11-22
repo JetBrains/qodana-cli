@@ -30,6 +30,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/JetBrains/qodana-cli/internal/platform/msg"
@@ -149,14 +150,21 @@ func getProductByLinterName(linterName string) (*Product, error) {
 }
 
 func selectLatestCompatibleRelease(prod *Product, reqType string) *ReleaseInfo {
+	versionOverride := strings.TrimSpace(os.Getenv("QD_PRODUCT_INTERNAL_VERSION"))
+	requestedVersion := versionOverride
+	if requestedVersion == "" {
+		requestedVersion = product.ReleaseVersion
+	}
+
 	var latestRelease *ReleaseInfo
 	latestDate := ""
 
 	for i := 0; i < len(prod.Releases); i++ {
 		release := &prod.Releases[i]
-		// A nightly CLI, stamped "<major>-nightly", also takes the nightly linters of its own major version.
-		nightly := release.PrintableReleaseType != nil && *release.MajorVersion+"-"+*release.PrintableReleaseType == version.Version
-		compatible := *release.MajorVersion == product.ReleaseVersion && release.Type == reqType
+		// Without an explicit override, a nightly CLI also accepts nightly linters of its own major version.
+		nightly := versionOverride == "" && release.PrintableReleaseType != nil &&
+			*release.MajorVersion+"-"+*release.PrintableReleaseType == version.Version
+		compatible := *release.MajorVersion == requestedVersion && release.Type == reqType
 		if (nightly || compatible) && (latestRelease == nil || release.Date > latestDate) {
 			latestRelease = release
 			latestDate = release.Date
