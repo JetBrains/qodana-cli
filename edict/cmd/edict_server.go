@@ -235,10 +235,13 @@ func stopEdictServer(files edictServerFiles, timeout time.Duration, stdout io.Wr
 		}
 	}
 	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) && !exited(server) {
+	// A later status read can fail even after we have observed a zombie.
+	stopped := exited(server)
+	for !stopped && time.Now().Before(deadline) {
 		time.Sleep(200 * time.Millisecond)
+		stopped = exited(server)
 	}
-	if !exited(server) {
+	if !stopped {
 		if err := killProcessSession(pid); err != nil {
 			return fmt.Errorf("kill the Edict server (pid %d) after %s: %w", pid, timeout, err)
 		}
