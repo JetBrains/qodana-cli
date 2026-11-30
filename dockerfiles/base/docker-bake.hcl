@@ -67,6 +67,9 @@ group "clang" {
 }
 
 # Clang Bookworm - split by version for max parallelism
+group "clang-15" {
+  targets = ["cpp-community-bookworm-15-latest", "cpp-base-bookworm-15-latest"]
+}
 group "clang-16" {
   targets = ["cpp-community-bookworm-16-latest", "cpp-base-bookworm-16-latest"]
 }
@@ -191,11 +194,11 @@ target "cpp" {
   }
 }
 
-# Bookworm-based cpp for clang 16-19 (LLVM apt doesn't have these for Trixie)
+# Bookworm-based cpp for clang 15-19 (LLVM apt doesn't have these for Trixie)
 target "cpp-community-bookworm" {
   inherits = ["_base"]
   matrix = {
-    clang = ["16", "17", "18", "19"]
+    clang = ["15", "16", "17", "18", "19"]
   }
   name = "cpp-community-bookworm-${clang}-latest"
   tags = tags("cpp-community-base-${clang}-latest")
@@ -211,7 +214,7 @@ target "cpp-bookworm" {
     cpp-community = "target:cpp-community-bookworm-${clang}-latest"
   }
   matrix = {
-    clang = ["16", "17", "18", "19"]
+    clang = ["15", "16", "17", "18", "19"]
   }
   name = "cpp-base-bookworm-${clang}-latest"
   tags = tags("cpp-base-${clang}-latest")
