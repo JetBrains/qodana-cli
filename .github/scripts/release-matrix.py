@@ -10,10 +10,15 @@ PLATFORMS = (
     "linux/arm64"
 )
 
-EXCLUDE_PATTERNS = (
-    "ruby",
-    "poly",  # internal-only: no public release feed, so QD_* download ARGs are empty
-)
+EXCLUDE_PATTERNS = {
+    "Dockerfile": (
+        "ruby",
+        "poly",  # internal-only: no public release feed, so QD_* download ARGs are empty
+    ),
+    "internal.Dockerfile": (
+        "ruby",
+    ),
+}
 
 RUNNERS = {
     "linux/amd64": "ubuntu-24.04",
@@ -44,24 +49,26 @@ if dockerfiles_dir.exists():
         if product_dir.name == "base":
             continue  # Not a product
 
-        if any(fnmatch(product_dir.name, pattern) for pattern in EXCLUDE_PATTERNS):
-            continue  # Excluded by EXCLUDE_PATTERNS
+        for dockerfile, excluded in EXCLUDE_PATTERNS.items():
+            if any(fnmatch(product_dir.name, pattern) for pattern in excluded):
+                continue  # Excluded by EXCLUDE_PATTERNS
 
-        if not (product_dir / "internal.Dockerfile").exists():
-            continue  # Dockerfile missing
+            if not (product_dir / dockerfile).exists():
+                continue  # Dockerfile missing
 
-        if TARGET_BRANCH is not None and not changed_in_this_pr(f"dockerfiles/{product_dir.name}/internal.Dockerfile"):
-            continue  # This is a PR and this release's Dockerfile was unchanged
+            if TARGET_BRANCH is not None and not changed_in_this_pr(f"dockerfiles/{product_dir.name}/{dockerfile}"):
+                continue  # This is a PR and this Dockerfile was unchanged
 
-        for platform in PLATFORMS:
-            result.append({
-                "linter": product_dir.name,
-                "platform": platform,
-                "runner": RUNNERS[platform],
-            })
+            for platform in PLATFORMS:
+                result.append({
+                    "linter": product_dir.name,
+                    "dockerfile": dockerfile,
+                    "platform": platform,
+                    "runner": RUNNERS[platform],
+                })
 
 if TARGET_BRANCH is None and not result:
-    sys.exit("no product internal.Dockerfile found")  # an empty matrix outside PRs means the build silently tests nothing
+    sys.exit("no product Dockerfile found")  # an empty matrix outside PRs means the build silently tests nothing
 
 json.dump(result, sys.stdout, ensure_ascii=False)
 json.dump(result, sys.stderr, ensure_ascii=False, indent="\t")

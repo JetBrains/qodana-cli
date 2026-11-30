@@ -7,11 +7,13 @@ on:
       - '[0-9][0-9][0-9]'
     paths:
       - 'dockerfiles/**/Dockerfile'
+      - 'dockerfiles/**/internal.Dockerfile'
       - '.github/workflows/docker-ci.yml'
       - '.github/scripts/release-matrix.py'
   pull_request:
     paths:
       - 'dockerfiles/**/Dockerfile'
+      - 'dockerfiles/**/internal.Dockerfile'
       - '.github/workflows/docker-ci.yml'
       - '.github/scripts/release-matrix.py'
   schedule:
@@ -64,6 +66,7 @@ jobs:
           password: ${{ secrets.DHI_PASSWORD }}
       # internal.Dockerfile copies the IDE distribution from $TARGETPLATFORM in the context; stub only what it touches
       - name: Stub IDE distribution
+        if: ${{ matrix.dockerfile == 'internal.Dockerfile' }}
         run: |
           dist="dockerfiles/${{ matrix.linter }}/${{ matrix.platform }}"
           mkdir -p "$dist/bin" "$dist/jbr/bin"
@@ -74,7 +77,7 @@ jobs:
         with:
           tags: jetbrains/qodana-${{ matrix.linter }}:261
           context: dockerfiles/${{ matrix.linter }}
-          file: dockerfiles/${{ matrix.linter }}/internal.Dockerfile
+          file: dockerfiles/${{ matrix.linter }}/${{ matrix.dockerfile }}
           platforms: ${{ matrix.platform }}
           push: false
           cache-from: type=gha
