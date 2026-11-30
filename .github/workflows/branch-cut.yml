@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BRANCH: ${{ github.ref_name }}
+      GH_REPO: ${{ github.repository }}  # gh run watch runs before the checkout
     steps:
       # GITHUB_TOKEN starts a workflow_dispatch run; qodana-release-bot has no Actions permission
       - name: Publish the *-${{ github.ref_name }} base images
@@ -47,7 +48,6 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           sed -i -E "s/^ARG BASE_SUFFIX=\".*\"$/ARG BASE_SUFFIX=\"$BRANCH\"/" dockerfiles/*/internal.Dockerfile
-          git diff --quiet && { echo "BASE_SUFFIX is already $BRANCH"; exit 0; }
           git config user.name qodana-bot
           git config user.email qodana-support@jetbrains.com
           git switch -c "base-suffix/$BRANCH"
