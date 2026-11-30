@@ -30,6 +30,7 @@ jobs:
           - jvm        # jvm-community → jvm → python-community → python
           - dotnet     # dotnet-community → dotnet
           - clang      # clang 20, 21 (Trixie)
+          - clang-15   # clang 15 (Bookworm)
           - clang-16   # clang 16 (Bookworm)
           - clang-17   # clang 17 (Bookworm)
           - clang-18   # clang 18 (Bookworm)
