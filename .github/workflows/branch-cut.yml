@@ -2,7 +2,10 @@ name: '🌿 Branch cut'
 # A new release branch NNN builds its linter images on its own base images (*-NNN, see dockerfiles/base/docker-bake.hcl):
 # publish them, then open a PR that points internal.Dockerfile's BASE_SUFFIX at them.
 on:
-  create:
+  # Fires on the cut too, with no new commits; unlike create, it filters branches
+  push:
+    branches:
+      - '[0-9][0-9][0-9]'  # same release branch filter as base.yml
 
 permissions:
   contents: read
@@ -10,18 +13,13 @@ permissions:
 
 jobs:
   base-suffix:
-    if: github.event.ref_type == 'branch'
+    if: github.event.created  # only the cut has work
     runs-on: ubuntu-latest
     env:
-      BRANCH: ${{ github.event.ref }}
+      BRANCH: ${{ github.ref_name }}
     steps:
-      - name: Check the branch is a release branch
-        id: check
-        run: |
-          if [[ "$BRANCH" =~ ^[0-9]{3}$ ]]; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
       # GITHUB_TOKEN starts a workflow_dispatch run; qodana-release-bot has no Actions permission
-      - name: Publish the *-${{ github.event.ref }} base images
-        if: steps.check.outputs.release == 'true'
+      - name: Publish the *-${{ github.ref_name }} base images
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -34,7 +32,6 @@ jobs:
       # The bot's PR must start the required checks, which a GITHUB_TOKEN PR doesn't (as in backport.yml)
       - name: Generate GitHub App token
         id: app-token
-        if: steps.check.outputs.release == 'true'
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.GH_APP_ID }}
@@ -42,13 +39,10 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
       - name: Checkout
-        if: steps.check.outputs.release == 'true'
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.ref }}
           token: ${{ steps.app-token.outputs.token }}
-      - name: Open a PR that switches BASE_SUFFIX to ${{ github.event.ref }}
-        if: steps.check.outputs.release == 'true'
+      - name: Open a PR that switches BASE_SUFFIX to ${{ github.ref_name }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
