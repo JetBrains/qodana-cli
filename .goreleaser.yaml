@@ -128,33 +128,7 @@ nfpms:
       - archlinux
     dependencies:
       - git
-brews:
-  - repository:
-      owner: JetBrains
-      name: homebrew-utils
-    commit_author:
-      name: "qodana-bot"
-      email: "qodana-support@jetbrains.com"
-    commit_msg_template: ":sparkles: Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
-    directory: Formula
-    homepage: "https://github.com/JetBrains/qodana-cli"
-    description: "🔧 Run Qodana as fast as possible, with minimum effort required"
-    license: "Apache-2.0"
-    ids:
-      - cli
-scoops:
-  - repository:
-      owner: "JetBrains"
-      name: "scoop-utils"
-    commit_author:
-      name: "qodana-bot"
-      email: "qodana-support@jetbrains.com"
-    commit_msg_template: ":sparkles: Scoop update for {{ .ProjectName }} version {{ .Tag }}"
-    homepage: "https://github.com/JetBrains/qodana-cli"
-    description: "🔧 Run Qodana as fast as possible, with minimum effort required"
-    license: "Apache-2.0"
-    ids:
-      - cli
+# 261 is a maintenance line: brew/scoop keep a single formula/manifest, so publishing them here would downgrade every user
 chocolateys:
   - name: qodana
     title: "Qodana CLI"
@@ -181,6 +155,8 @@ checksum:
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
 release:
+  # 261 is a maintenance line: never take "Latest" from the newest major
+  make_latest: false
   extra_files:
     - glob: dist/upload/**
   footer: |
