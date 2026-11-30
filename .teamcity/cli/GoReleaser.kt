@@ -44,6 +44,12 @@ class GoReleaser(
 
     allowExternalStatus = true
     val releaseType = ReleaseType.fromArguments(arguments)
+    // A release must be cut from the v* tag at HEAD; the newest tagged commit in the repo may belong to another line (e.g. moving *-nightly tags)
+    val currentTagScript = if (releaseType.isRelease()) {
+        "GORELEASER_CURRENT_TAG=\$(git describe --tags --exact-match --match 'v*' --exclude '*-nightly' HEAD) || { echo \"##teamcity[buildProblem description='HEAD is not on a release tag (v*, excluding *-nightly)']\"; exit 1; }; export GORELEASER_CURRENT_TAG"
+    } else {
+        "export GORELEASER_CURRENT_TAG=\$(git describe --tags \$(git rev-list --tags --max-count=1))"
+    }
     id("${if (releaseType.isNightlyOrRelease()) releaseType.name else "Build"}$wd$branch")
     name = "${releaseType.name} qodana-$wd"
     description = "${releaseType.name} $arguments build of qodana-$wd for ($CLI_GITHUB_REPO_URL/$branch)"
@@ -115,7 +121,7 @@ class GoReleaser(
                     mv /tmp/${'$'}CODESIGN_BIN /usr/local/bin/codesign
                     chmod +x /usr/local/bin/codesign
 
-                    export GORELEASER_CURRENT_TAG=${'$'}(git describe --tags ${'$'}(git rev-list --tags --max-count=1))
+                    $currentTagScript
                     goreleaser release --clean ${arguments.joinToString(" ")}
                 """.trimIndent()
             } else {
