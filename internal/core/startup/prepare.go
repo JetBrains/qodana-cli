@@ -206,7 +206,7 @@ func prepareQodanaTokenForNative(token string) {
 
 func prepareCustomPlugins(prod product.Product) {
 	if runtime.GOOS == "darwin" && !prod.Analyzer.IsContainer() {
-		if info := getIde(prod.Analyzer); info != nil {
+		if info, _ := getIde(prod.Analyzer); info != nil {
 			// Failures are logged inside downloadCustomPlugins, including when a
 			// previous cache is kept after an unsuccessful update.
 			_ = downloadCustomPlugins(info.Link, filepath.Dir(prod.CustomPluginsPath()), nil)

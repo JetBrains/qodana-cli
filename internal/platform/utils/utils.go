@@ -103,7 +103,19 @@ func LaunchAndLog(logDir string, logLabel string, args []string) (string, string
 	return stdout, stderr, ret, nil
 }
 
-// DownloadFile downloads a file from a given URL to a given filepath.
+// HTTPError is an answer of the server with a status other than 200 OK.
+type HTTPError struct {
+	URL    string
+	Method string
+	Status string
+	Code   int
+}
+
+func (e *HTTPError) Error() string {
+	return fmt.Sprintf("response from %s (%s): %s", e.URL, e.Method, e.Status)
+}
+
+// DownloadFile downloads a file from a given URL to a given filepath. An answer other than 200 OK is an *HTTPError.
 func DownloadFile(filepath string, url string, auth string, spinner *pterm.SpinnerPrinter) error {
 	headReq, err := http.NewRequest("HEAD", url, nil)
 	if err != nil {
@@ -117,7 +129,7 @@ func DownloadFile(filepath string, url string, auth string, spinner *pterm.Spinn
 		return fmt.Errorf("error making HEAD request: %w", err)
 	}
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("response from %s (HEAD): %s", url, response.Status)
+		return &HTTPError{URL: url, Method: "HEAD", Status: response.Status, Code: response.StatusCode}
 	}
 
 	sizeStr := response.Header.Get("Content-Length")
@@ -142,7 +154,7 @@ func DownloadFile(filepath string, url string, auth string, spinner *pterm.Spinn
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("response from %s (GET): %s", url, resp.Status)
+		return &HTTPError{URL: url, Method: "GET", Status: resp.Status, Code: resp.StatusCode}
 	}
 	defer func(Body io.ReadCloser) {
 		if err := Body.Close(); err != nil {

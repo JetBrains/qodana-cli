@@ -29,6 +29,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	fexec "github.com/JetBrains/qodana-cli/internal/foundation/exec"
@@ -50,10 +51,16 @@ func downloadAndInstallIDE(
 ) string {
 	var ideUrl string
 	checkSumUrl := ""
+	failed := func(reason string, err error) {
+		if err != nil && isDiskFull(err) {
+			reason = telemetry.LinterDiskFull
+		}
+		telemetry.LinterFailed(analyser.GetLinter().ProductCode, reason, httpStatus(err), analyser.IsEAP())
+	}
 
-	releaseDownloadInfo := getIde(analyser)
+	releaseDownloadInfo, reason := getIde(analyser)
 	if releaseDownloadInfo == nil {
-		telemetry.LinterFailed(analyser.GetLinter().ProductCode)
+		failed(reason, nil)
 		log.Fatalf("Error while obtaining the URL for the supplied IDE, exiting")
 	} else {
 		ideUrl = releaseDownloadInfo.Link
@@ -83,7 +90,7 @@ func downloadAndInstallIDE(
 	downloadedIdePath := filepath.Join(baseDir, fileName)
 	err := utils.DownloadFile(downloadedIdePath, ideUrl, getInternalAuth(), spinner)
 	if err != nil {
-		telemetry.LinterFailed(analyser.GetLinter().ProductCode)
+		failed(telemetry.LinterDownloadFailed, err)
 		log.Fatalf("Error while downloading linter: %v", err)
 	}
 
@@ -96,7 +103,10 @@ func downloadAndInstallIDE(
 
 	if checkSumUrl != "" {
 		checksumFilePath := filepath.Join(baseDir, strings.TrimSuffix(fileName, fileExt)+".sha256")
-		verifySha256(checksumFilePath, checkSumUrl, downloadedIdePath)
+		if err := verifySha256(checksumFilePath, checkSumUrl, downloadedIdePath); err != nil {
+			failed(telemetry.LinterChecksumFailed, err)
+			log.Fatal(err)
+		}
 	}
 
 	switch fileExt {
@@ -111,10 +121,12 @@ func downloadAndInstallIDE(
 	case ".dmg":
 		err = installIdeMacOS(downloadedIdePath, installDir)
 	default:
+		failed(telemetry.LinterUnpackFailed, nil)
 		log.Fatalf("Unsupported file extension: %s", fileExt)
 	}
 
 	if err != nil {
+		failed(telemetry.LinterUnpackFailed, err)
 		log.Fatalf("Error while unpacking: %v", err)
 	}
 
@@ -133,8 +145,10 @@ func downloadAndInstallIDE(
 	return installDir
 }
 
+// getIde returns the download of the native linter, or the reason of linter.failed when there is none.
+//
 //goland:noinspection GoBoolExpressions
-func getIde(analyzer product.Analyzer) *ReleaseDownloadInfo {
+func getIde(analyzer product.Analyzer) (*ReleaseDownloadInfo, string) {
 
 	dist := product.ReleaseVer
 	if analyzer.IsEAP() {
@@ -143,35 +157,35 @@ func getIde(analyzer product.Analyzer) *ReleaseDownloadInfo {
 	name := analyzer.GetLinter().Name
 	if !analyzer.GetLinter().SupportNative {
 		msg.ErrorMessage("Native mode for linter %s is not supported", name)
-		return nil
+		return nil, telemetry.LinterNativeUnsupported
 	}
 
 	linterProperties := product.FindLinterProperties(analyzer.GetLinter())
 	if linterProperties == nil {
 		msg.ErrorMessage("Native mode for linter %s is not supported", name)
-		return nil
+		return nil, telemetry.LinterNativeUnsupported
 	}
 
 	qodanaLinterName := linterProperties.QodanaLinterName
 	if qodanaLinterName == "" {
 		msg.ErrorMessage("Native mode for linter %s is not supported (no feed available)", name)
-		return nil
+		return nil, telemetry.LinterNativeUnsupported
 	}
 
 	prod, err := getProductByLinterName(qodanaLinterName)
 	if err != nil {
 		msg.ErrorMessage("Error while obtaining the product info: %s", err)
-		return nil
+		return nil, telemetry.LinterFeedFailed
 	}
 	if prod == nil {
 		msg.ErrorMessage("Feed file not found for linter '%s' (native mode not available yet)", qodanaLinterName)
-		return nil
+		return nil, telemetry.LinterNativeUnsupported
 	}
 
 	release := selectLatestCompatibleRelease(prod, dist)
 	if release == nil {
 		msg.ErrorMessage("Could not find a %s version for '%s'", dist, linterProperties.PresentableName)
-		return nil
+		return nil, telemetry.LinterNoRelease
 	}
 
 	var downloadType string
@@ -217,11 +231,31 @@ func getIde(analyzer product.Analyzer) *ReleaseDownloadInfo {
 			*release.Version,
 			dist,
 		)
-		return nil
+		return nil, telemetry.LinterPlatformUnsupported
 	}
 
 	log.Debug(fmt.Sprintf("%s %s %s %s URL: %s", qodanaLinterName, dist, *release.Version, downloadType, res.Link))
-	return &res
+	return &res, ""
+}
+
+// isDiskFull tells a write which runs out of space: tar tells it in its output only.
+func isDiskFull(err error) bool {
+	if errors.Is(err, syscall.ENOSPC) {
+		return true
+	}
+	text := strings.ToLower(err.Error())
+	// the messages of Unix, and of Windows: ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL
+	return strings.Contains(text, "no space left on device") || strings.Contains(text, "not enough space on the disk") ||
+		strings.Contains(text, "disk is full")
+}
+
+// httpStatus returns the status of a failed download, 0 without an answer.
+func httpStatus(err error) int {
+	var httpError *utils.HTTPError
+	if errors.As(err, &httpError) {
+		return httpError.Code
+	}
+	return 0
 }
 
 // installIdeWindowsExe is used as a fallback, since it needs installation privileges and alters the registry
@@ -318,9 +352,9 @@ func installIdeMacOS(archivePath string, targetDir string) error {
 		return fmt.Errorf("hdiutil attach: %s", err)
 	}
 	defer func(command *exec.Cmd) {
-		err := command.Run()
-		if err != nil {
-			log.Fatal(fmt.Errorf("hdiutil eject: %s", err))
+		// the IDE is copied already: a mounted image is left behind only
+		if err := command.Run(); err != nil {
+			log.Warningf("hdiutil eject: %s", err)
 		}
 	}(exec.Command("hdiutil", "eject", mountDir, "-force"))
 	matches, err := filepath.Glob(mountDir + "/*.app")
@@ -339,51 +373,49 @@ func installIdeMacOS(archivePath string, targetDir string) error {
 	return nil
 }
 
-func verifySha256(checksumFile string, checkSumUrl string, filePath string) {
-	err := utils.DownloadFile(checksumFile, checkSumUrl, getInternalAuth(), nil)
-	if err != nil {
-		log.Fatalf("Error while downloading checksum for IDE: %v", err)
+// verifySha256 compares the archive with the checksum downloaded from checkSumUrl, and removes the archive if they
+// differ.
+func verifySha256(checksumFile string, checkSumUrl string, filePath string) error {
+	if err := utils.DownloadFile(checksumFile, checkSumUrl, getInternalAuth(), nil); err != nil {
+		return fmt.Errorf("error while downloading checksum for IDE: %w", err)
 	}
-
-	defer func(filePath string) {
-		err = os.Remove(filePath)
-		if err != nil {
+	defer func() {
+		if err := os.Remove(checksumFile); err != nil {
 			log.Warning("Error while removing temporary file: " + err.Error())
 		}
-	}(checksumFile)
+	}()
 
 	checksum, err := os.ReadFile(checksumFile)
 	if err != nil {
-		log.Fatalf("Error occurred during reading checksum file: %v", err)
+		return fmt.Errorf("error occurred during reading checksum file: %w", err)
 	}
 
 	file, err := os.Open(filePath)
 	if err != nil {
-		log.Fatalf("Error while opening IDE archive: %v", err)
+		return fmt.Errorf("error while opening IDE archive: %w", err)
 	}
-
-	defer func(file *os.File) {
-		err := file.Close()
-		if err != nil {
-			log.Fatalf("Error while closing IDE archive: %v", err)
+	defer func() {
+		// the archive is only read
+		if err := file.Close(); err != nil {
+			log.Warningf("Error while closing IDE archive: %v", err)
 		}
-	}(file)
+	}()
 
 	h := sha256.New()
 	if _, err := io.Copy(h, file); err != nil {
-		log.Fatalf("Error while computing checksum of IDE archive: %v", err)
+		return fmt.Errorf("error while computing checksum of IDE archive: %w", err)
 	}
 
 	actual := hex.EncodeToString(h.Sum(nil))
 	expected := strings.SplitN(string(checksum), " ", 2)[0]
 	if actual != expected {
-		err = os.Remove(filePath)
-		if err != nil {
+		if err := os.Remove(filePath); err != nil {
 			log.Warning("Error while removing temporary file: " + err.Error())
 		}
-		log.Fatalf("Checksums doesn't match. Expected: %s, Actual: %s", expected, actual)
+		return fmt.Errorf("checksums doesn't match. Expected: %s, Actual: %s", expected, actual)
 	}
 	log.Info("Checksum of downloaded IDE was verified")
+	return nil
 }
 
 // customPluginsSourceFile stores the plugins URL used to populate the cache.

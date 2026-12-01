@@ -123,11 +123,23 @@ const (
 	ReasonDockerUnavailable = "docker_unavailable"
 	ReasonDockerNotLinux    = "docker_not_linux"
 	ReasonPullFailed        = "docker_pull_failed"
-	// ReasonDownloadFailed is told by command.failed after linter.failed
-	ReasonDownloadFailed = "native_download_failed"
+	// ReasonInstallFailed is told by command.failed after linter.failed
+	ReasonInstallFailed = "native_install_failed"
 	// ReasonReportMissing and ReasonServeFailed are the ones of report.show_failed
 	ReasonReportMissing = "report_missing"
 	ReasonServeFailed   = "serve_failed"
+)
+
+// Reasons of linter.failed: the native linter can't be installed. command.failed tells ReasonInstallFailed for each.
+const (
+	LinterNativeUnsupported   = "native_unsupported"
+	LinterFeedFailed          = "feed_failed"
+	LinterNoRelease           = "no_release"
+	LinterPlatformUnsupported = "platform_unsupported"
+	LinterDownloadFailed      = "download_failed"
+	LinterChecksumFailed      = "checksum_failed"
+	LinterUnpackFailed        = "unpack_failed"
+	LinterDiskFull            = "disk_full"
 )
 
 // Reasons of config.failed. config-loader-cli merges the qodana.yaml of the project with its imports and the global
@@ -145,6 +157,10 @@ const (
 )
 
 var (
+	linterReasons = []string{
+		LinterNativeUnsupported, LinterFeedFailed, LinterNoRelease, LinterPlatformUnsupported, LinterDownloadFailed,
+		LinterChecksumFailed, LinterUnpackFailed, LinterDiskFull,
+	}
 	configReasons = []string{
 		ConfigFileMissing, ConfigGlobalMisconfigured, ConfigGlobalIdUnknown, ConfigImportMissing, ConfigProfileMissing,
 		ConfigLinterMismatch, ConfigLoaderFailed, ConfigParseFailed,
@@ -196,7 +212,7 @@ var reasons = append(
 		ReasonUploadFailed, ReasonReportFailed, ReasonSetupError, ReasonUnsupportedProject, ReasonInvalidConfig,
 		ReasonGitMissing, ReasonBootstrapFailed, ReasonPluginsFailed,
 	},
-	append(append(slices.Clone(dockerReasons), ReasonDownloadFailed), showReasons...)...,
+	append(append(slices.Clone(dockerReasons), ReasonInstallFailed), showReasons...)...,
 )
 
 // other is sent for a value outside its enum, which FUS would drop
@@ -296,9 +312,18 @@ var definition = &fus.Definition{
 						field("download_ms", "Duration of the download or the pull, 0 without one", integerRule),
 					)...,
 				),
-				runEvent(linterFailed, "Native linter can't be downloaded: command.failed tells native_download_failed. "+
+				runEvent(linterFailed, "Native linter can't be installed: command.failed tells native_install_failed. "+
 					"Docker problems are of docker.failed",
 					field("linter", "Product code of the linter", fus.EnumExpr(linters...)),
+					field("reason", "Why the linter can't be installed: native_unsupported, the linter has no native "+
+						"mode; feed_failed, the release feed can't be read; no_release, the feed has no compatible "+
+						"release, see eap; platform_unsupported, the release has no download for this OS and CPU; "+
+						"download_failed, the archive can't be downloaded, see http_status; checksum_failed, the "+
+						"checksum can't be downloaded or doesn't match; unpack_failed, the archive can't be unpacked; "+
+						"disk_full, the disk is full during the install",
+						fus.EnumExpr(append(slices.Clone(linterReasons), other)...)),
+					field("http_status", "HTTP status of a failed download, absent without an answer", integerRule),
+					boolField("eap", "The CLI looks for an EAP build of the linter"),
 				),
 				runEvent(dockerReady, "Container engine is reachable and runs Linux: its limits, not the host ones, "+
 					"apply to the linter",

@@ -584,9 +584,36 @@
               "dataType": "PRIMITIVE",
               "shouldBeAnonymized": false,
               "description": "Product code of the linter"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:native_unsupported|feed_failed|no_release|platform_unsupported|download_failed|checksum_failed|unpack_failed|disk_full|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the linter can't be installed: native_unsupported, the linter has no native mode; feed_failed, the release feed can't be read; no_release, the feed has no compatible release, see eap; platform_unsupported, the release has no download for this OS and CPU; download_failed, the archive can't be downloaded, see http_status; checksum_failed, the checksum can't be downloaded or doesn't match; unpack_failed, the archive can't be unpacked; disk_full, the disk is full during the install"
+            },
+            {
+              "path": "http_status",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "HTTP status of a failed download, absent without an answer"
+            },
+            {
+              "path": "eap",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI looks for an EAP build of the linter"
             }
           ],
-          "description": "Native linter can't be downloaded: command.failed tells native_download_failed. Docker problems are of docker.failed"
+          "description": "Native linter can't be installed: command.failed tells native_install_failed. Docker problems are of docker.failed"
         },
         {
           "event": "docker.ready",
@@ -1824,7 +1851,7 @@
             {
               "path": "reason",
               "value": [
-                "{enum:license_expired|timeout|out_of_memory|linter_error|internal_error|license_rejected|no_files|cancelled|interrupted|fatal|baseline_error|upload_failed|report_failed|setup_error|unsupported_project|invalid_config|git_missing|bootstrap_failed|plugins_failed|docker_unavailable|docker_not_linux|docker_pull_failed|native_download_failed|report_missing|serve_failed}"
+                "{enum:license_expired|timeout|out_of_memory|linter_error|internal_error|license_rejected|no_files|cancelled|interrupted|fatal|baseline_error|upload_failed|report_failed|setup_error|unsupported_project|invalid_config|git_missing|bootstrap_failed|plugins_failed|docker_unavailable|docker_not_linux|docker_pull_failed|native_install_failed|report_missing|serve_failed}"
               ],
               "dataType": "PRIMITIVE",
               "shouldBeAnonymized": false,

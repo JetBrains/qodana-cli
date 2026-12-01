@@ -300,12 +300,16 @@ func recordLinterReady() {
 	recordOnce(groupRun, linterReady, data)
 }
 
-// LinterFailed records that the native linter can't be downloaded, and the reason the run fails with: its version is
-// unknown before the download.
-func LinterFailed(code string) {
+// LinterFailed records that the native linter can't be installed, see linterReasons, and the reason the run fails
+// with. httpStatus is the answer of a failed download, eap tells that an EAP build is looked for.
+func LinterFailed(code string, reason string, httpStatus int, eap bool) {
 	mu.Lock()
 	defer mu.Unlock()
-	recordFailure(linterFailed, map[string]any{"linter": code}, ReasonDownloadFailed)
+	data := map[string]any{"linter": code, "reason": oneOf(reason, linterReasons), "eap": eap}
+	if httpStatus != 0 {
+		data["http_status"] = httpStatus
+	}
+	recordFailure(linterFailed, data, ReasonInstallFailed)
 }
 
 // DockerFailed records that the Docker run of the linter can't start, see dockerReasons, and the reason the run

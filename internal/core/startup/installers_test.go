@@ -35,12 +35,15 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/JetBrains/qodana-cli/internal/foundation/fs"
 	"github.com/JetBrains/qodana-cli/internal/platform/msg"
 	"github.com/JetBrains/qodana-cli/internal/platform/product"
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
+	"github.com/JetBrains/qodana-cli/internal/platform/utils"
 	"github.com/JetBrains/qodana-cli/internal/testutil/mockexe"
 	log "github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
@@ -52,12 +55,12 @@ func TestGetIde(t *testing.T) {
 	for _, linter := range product.AllNativeLinters {
 		if linter.ProductCode != product.QDCPP {
 			if product.IsReleased {
-				ide := getIde(linter.NativeAnalyzer())
+				ide, _ := getIde(linter.NativeAnalyzer())
 				if ide == nil {
 					t.Fail()
 				}
 			} else {
-				eap := getIde(&product.NativeAnalyzer{Linter: linter, Eap: true})
+				eap, _ := getIde(&product.NativeAnalyzer{Linter: linter, Eap: true})
 				if eap == nil {
 					t.Fail()
 				}
@@ -696,4 +699,39 @@ func TestInstallIdeWindowsExeNonZeroExit(t *testing.T) {
 
 	err := installIdeWindowsExe(fakeExe, filepath.Join(tmpDir, "installed"))
 	assert.Error(t, err)
+}
+
+func TestGetIdeOfLinterWithoutNativeMode(t *testing.T) {
+	info, reason := getIde(product.AndroidLinter.NativeAnalyzer())
+
+	assert.Nil(t, info)
+	assert.Equal(t, telemetry.LinterNativeUnsupported, reason)
+}
+
+func TestIsDiskFull(t *testing.T) {
+	diskFull := &os.PathError{Op: "write", Path: "ide.tar.gz", Err: syscall.ENOSPC}
+	for err, full := range map[error]bool{
+		fmt.Errorf("error writing to file: %w", diskFull): true,
+		// the checksum is downloaded next to the archive
+		fmt.Errorf("error while downloading checksum for IDE: %w", diskFull):                                    true,
+		errors.New("failed to extract: tar exited with code 2. Stderr: tar: idea/lib: No space left on device"): true,
+		errors.New("cp.Copy: write idea.jar: The disk is full."):                                                true,
+		errors.New("cp.Copy: write idea.jar: There is not enough space on the disk."):                           true,
+		errors.New("connection reset"):                                                                          false,
+		errors.New("checksums doesn't match"):                                                                   false,
+	} {
+		assert.Equal(t, full, isDiskFull(err), err)
+	}
+}
+
+func TestHttpStatusOfFailedDownload(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusProxyAuthRequired)
+	}))
+	defer server.Close()
+
+	err := utils.DownloadFile(filepath.Join(t.TempDir(), "ide.tar.gz"), server.URL, "", nil)
+
+	assert.Equal(t, http.StatusProxyAuthRequired, httpStatus(fmt.Errorf("error while downloading checksum: %w", err)))
+	assert.Equal(t, 0, httpStatus(errors.New("connection refused")))
 }

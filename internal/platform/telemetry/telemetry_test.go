@@ -97,7 +97,9 @@ func TestEventsMatchScheme(t *testing.T) {
 			groupRun,
 			linterFailed,
 			0,
-			map[string]any{"linter": "QDGO"},
+			map[string]any{
+				"linter": "QDGO", "reason": LinterDownloadFailed, "http_status": 407, "eap": false,
+			},
 		},
 		{groupRun, dockerReady, 0, map[string]any{"cpu_count": "8", "ram_gb": "4", "version": "27.3.1"}},
 		{groupRun, dockerFailed, 0, map[string]any{"linter": "QDGO", "reason": ReasonPullFailed}},
@@ -679,10 +681,17 @@ func TestNativeDownloadFailedIsTheReason(t *testing.T) {
 	reset(t)
 	enabled = true
 
-	LinterFailed("QDGO")
+	LinterFailed("QDGO", LinterNoRelease, 0, true)
 
-	assert.Equal(t, []event{{groupRun, linterFailed, events[0].Time, map[string]any{"linter": "QDGO"}}}, events)
-	assert.Equal(t, ReasonDownloadFailed, knownReason)
+	assert.Equal(t, []event{{groupRun, linterFailed, events[0].Time, map[string]any{
+		"linter": "QDGO", "reason": LinterNoRelease, "eap": true,
+	}}}, events)
+	assert.Equal(t, ReasonInstallFailed, knownReason)
+
+	reset(t)
+	enabled = true
+	LinterFailed("QDGO", "", 0, false)
+	assert.Equal(t, other, events[0].Data["reason"], "a reason the scheme doesn't know")
 }
 
 func TestBaselineEvents(t *testing.T) {
