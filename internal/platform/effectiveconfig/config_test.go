@@ -27,6 +27,20 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+// sharedCacheDir is the cache of every test: the Qodana JBR is unpacked into it once, its path is kept for the process.
+var sharedCacheDir string
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "effective-config-cache-")
+	if err != nil {
+		panic(err)
+	}
+	sharedCacheDir = dir
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
+
 func TestSuccess(t *testing.T) {
 	assert.Equal(t, true, utils.IsInstalled("java"))
 	workingDir, err := os.Getwd()
@@ -63,8 +77,6 @@ func TestSuccess(t *testing.T) {
 			localQodanaYaml: "local/qodana.yaml",
 		},
 	}
-
-	sharedCacheDir := t.TempDir()
 
 	for _, tc := range testCases {
 		t.Run(
@@ -174,8 +186,6 @@ func TestError(t *testing.T) {
 			localQodanaYaml: "local/qodana.yaml",
 		},
 	}
-
-	sharedCacheDir := t.TempDir()
 
 	for _, tc := range testCases {
 		t.Run(
