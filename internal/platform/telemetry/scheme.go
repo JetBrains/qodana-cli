@@ -130,7 +130,25 @@ const (
 	ReasonServeFailed   = "serve_failed"
 )
 
+// Reasons of config.failed. config-loader-cli merges the qodana.yaml of the project with its imports and the global
+// configuration and exits with 1 for any error: the CLI tells the errors of the user by the message it prints, and
+// ConfigLoaderFailed is any other one.
+const (
+	ConfigFileMissing         = "config_file_missing"
+	ConfigGlobalMisconfigured = "global_misconfigured"
+	ConfigGlobalIdUnknown     = "global_id_unknown"
+	ConfigImportMissing       = "import_missing"
+	ConfigProfileMissing      = "profile_missing"
+	ConfigLinterMismatch      = "linter_mismatch"
+	ConfigLoaderFailed        = "loader_failed"
+	ConfigParseFailed         = "parse_failed"
+)
+
 var (
+	configReasons = []string{
+		ConfigFileMissing, ConfigGlobalMisconfigured, ConfigGlobalIdUnknown, ConfigImportMissing, ConfigProfileMissing,
+		ConfigLinterMismatch, ConfigLoaderFailed, ConfigParseFailed,
+	}
 	dockerReasons = []string{ReasonDockerUnavailable, ReasonDockerNotLinux, ReasonPullFailed}
 	showReasons   = []string{ReasonReportMissing, ReasonServeFailed}
 	// noBaselineReasons are why the analysis has no baseline on purpose, failedBaselineReasons why it failed to get one
@@ -247,11 +265,20 @@ var definition = &fus.Definition{
 			Events: runEvents(
 				runEvent(configResolved, "Qodana configuration is loaded: the qodana.yaml of the project, a global "+
 					"configuration, both, or none. The linter reports the settings in qodana.usage.config",
-					field("source", "Where the configuration comes from", fus.EnumExpr(
-						"local", "global", "local_and_global", "none",
-					)),
+					configSourceField,
 				),
-				runEvent(configFailed, "Qodana configuration can't be loaded: command.failed tells invalid_config"),
+				runEvent(configFailed, "Qodana configuration can't be loaded: command.failed tells invalid_config",
+					configSourceField,
+					field("reason", "Why the configuration can't be loaded: config_file_missing, the --config file "+
+						"doesn't exist; global_misconfigured, the global configuration is given without its id or "+
+						"directory, or a file of it is missing; global_id_unknown, the global configuration id isn't in "+
+						"that file; import_missing, a file of imports doesn't exist; profile_missing, the profile "+
+						"file, its base or an include doesn't exist; linter_mismatch, the linter or the ide of an "+
+						"import is not the one of the root qodana.yaml; loader_failed, config-loader-cli fails for "+
+						"another reason; parse_failed, a configuration file isn't valid YAML or has a value of the "+
+						"wrong type: the qodana.yaml of the project, an import or a global configuration",
+						fus.EnumExpr(append(slices.Clone(configReasons), other)...)),
+				),
 				runEvent(linterSelected, "Linter is selected for the project by qodana init",
 					field("linter", "Product code of the linter", fus.EnumExpr(linters...)),
 					field("mode", "Native linter or Docker image, absent for a linter name in qodana.yaml: qodana "+
@@ -405,6 +432,9 @@ var definition = &fus.Definition{
 
 var (
 	commandField = field("command", "CLI command", fus.EnumExpr(commands...))
+	// configSourceField is absent from a config.failed for a qodana.yaml read outside the loading of the configuration
+	configSourceField = field("source", "Where the configuration comes from: the qodana.yaml of the project, a global "+
+		"configuration, both, or none", fus.EnumExpr("local", "global", "local_and_global", "none"))
 	requestField = field("request_ms", "Duration of the Qodana Cloud request", integerRule)
 	// linterFields are known when the linter is chosen, a native one tells its version once it is downloaded
 	linterFields = []fus.FieldDefinition{

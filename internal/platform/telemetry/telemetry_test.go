@@ -62,7 +62,8 @@ func TestEventsMatchScheme(t *testing.T) {
 			},
 		},
 		{groupRun, configResolved, 0, map[string]any{"source": "local_and_global"}},
-		{groupRun, configFailed, 0, map[string]any{}},
+		{groupRun, configFailed, 0, map[string]any{"source": "global", "reason": ConfigGlobalIdUnknown}},
+		{groupRun, configFailed, 0, map[string]any{"reason": ConfigParseFailed}},
 		{groupRun, gitPrepared, 0, map[string]any{"start_commit": "missing"}},
 		{groupRun, gitFailed, 0, map[string]any{}},
 		{groupRun, bootstrapSucceeded, 0, map[string]any{"duration_ms": int64(3000)}},
@@ -778,8 +779,16 @@ func TestConfigSource(t *testing.T) {
 func TestFailedStepsAreTheReason(t *testing.T) {
 	for id, failure := range map[string]struct {
 		fail   func()
+		data   map[string]any
 		reason string
-	}{configFailed: {ConfigFailed, ReasonInvalidConfig}, gitFailed: {GitFailed, ReasonGitMissing}} {
+	}{
+		configFailed: {
+			func() { ConfigFailed(ConfigLinterMismatch, true, false) },
+			map[string]any{"source": "local", "reason": ConfigLinterMismatch},
+			ReasonInvalidConfig,
+		},
+		gitFailed: {GitFailed, nil, ReasonGitMissing},
+	} {
 		received := fakeFus(t)
 		Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
 		failure.fail()
@@ -787,7 +796,7 @@ func TestFailedStepsAreTheReason(t *testing.T) {
 		Finish(1, ReasonFatal)
 
 		report := <-received
-		assert.Empty(t, lastEvent(report, id), "the event tells the reason")
+		assert.Equal(t, failure.data, lastEvent(report, id), id)
 		assert.Equal(t, failure.reason, lastEvent(report, commandFailed)["reason"], id)
 		assert.Equal(t, id, lastEvent(report, commandFailed)["stage"])
 	}
@@ -1505,4 +1514,33 @@ func TestJetBrainsRepository(t *testing.T) {
 	} {
 		assert.Equal(t, expected, isJetBrainsRepository(remoteUrl), remoteUrl)
 	}
+}
+
+func TestConfigFailed(t *testing.T) {
+	for _, reason := range configReasons {
+		reset(t)
+		enabled = true
+
+		ConfigFailed(reason, true, true)
+
+		require.Len(t, events, 1)
+		assert.Equal(t, map[string]any{"source": "local_and_global", "reason": reason}, events[0].Data)
+		assert.Equal(t, ReasonInvalidConfig, knownReason)
+	}
+
+	reset(t)
+	enabled = true
+	// an error CreateEffectiveConfigFiles doesn't classify
+	ConfigFailed("", false, false)
+	assert.Equal(t, map[string]any{"source": "none", "reason": other}, events[0].Data)
+}
+
+func TestConfigUnreadable(t *testing.T) {
+	reset(t)
+	enabled = true
+
+	ConfigUnreadable()
+
+	assert.Equal(t, []event{{groupRun, configFailed, events[0].Time, map[string]any{"reason": ConfigParseFailed}}}, events)
+	assert.Equal(t, ReasonInvalidConfig, knownReason)
 }

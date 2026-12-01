@@ -525,23 +525,37 @@ func Fail(reason string) {
 // ConfigResolved records where the Qodana configuration comes from: the qodana.yaml of the project, a global
 // configuration, both or none.
 func ConfigResolved(local bool, global bool) {
-	source := "none"
-	switch {
-	case local && global:
-		source = "local_and_global"
-	case local:
-		source = "local"
-	case global:
-		source = "global"
-	}
-	trackOnce(groupRun, configResolved, map[string]any{"source": source})
+	trackOnce(groupRun, configResolved, map[string]any{"source": configSource(local, global)})
 }
 
-// ConfigFailed records that the Qodana configuration can't be loaded, and the reason the run fails with.
-func ConfigFailed() {
+// ConfigFailed records that the Qodana configuration of the given sources can't be loaded, see configReasons, and the
+// reason the run fails with.
+func ConfigFailed(reason string, local bool, global bool) {
+	recordConfigFailed(map[string]any{"source": configSource(local, global), "reason": oneOf(reason, configReasons)})
+}
+
+// ConfigUnreadable records that a qodana.yaml can't be parsed, read apart from the loading of the configuration, so
+// its source is unknown.
+func ConfigUnreadable() {
+	recordConfigFailed(map[string]any{"reason": ConfigParseFailed})
+}
+
+func recordConfigFailed(data map[string]any) {
 	mu.Lock()
 	defer mu.Unlock()
-	recordFailure(configFailed, nil, ReasonInvalidConfig)
+	recordFailure(configFailed, data, ReasonInvalidConfig)
+}
+
+func configSource(local bool, global bool) string {
+	switch {
+	case local && global:
+		return "local_and_global"
+	case local:
+		return "local"
+	case global:
+		return "global"
+	}
+	return "none"
 }
 
 // GitPrepared records whether the start commit of an incremental or full-history analysis is in the repository.

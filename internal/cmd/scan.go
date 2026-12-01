@@ -104,7 +104,11 @@ But you can always override qodana.yaml options with the following command-line 
 					commonCtx.LogDir(),
 				)
 				if err != nil {
-					telemetry.ConfigFailed()
+					telemetry.ConfigFailed(
+						effectiveconfig.FailureReason(err),
+						localQodanaYamlFullPath != "",
+						cliOptions.GlobalConfigurationId != "",
+					)
 					log.Fatalf("Failed to load Qodana configuration %s", err)
 				}
 				telemetry.ConfigResolved(localQodanaYamlFullPath != "", cliOptions.GlobalConfigurationId != "")

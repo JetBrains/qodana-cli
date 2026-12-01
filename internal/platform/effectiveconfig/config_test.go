@@ -23,6 +23,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
 	"github.com/JetBrains/qodana-cli/internal/platform/utils"
 	"github.com/stretchr/testify/assert"
 )
@@ -132,57 +133,76 @@ func TestError(t *testing.T) {
 		localQodanaYaml         string
 		globalConfigurationsDir string
 		globalConfigurationId   string
+		// reason is the one of config.failed
+		reason string
 	}{
 		{
 			testCaseName:            "error no qodana-global-configurations yaml",
+			reason:                  telemetry.ConfigGlobalMisconfigured,
 			globalConfigurationsDir: "global",
 			globalConfigurationId:   "main",
 		},
 		{
 			testCaseName:            "error no global config id",
+			reason:                  telemetry.ConfigGlobalMisconfigured,
 			globalConfigurationsDir: "global",
 		},
 		{
 			testCaseName:          "error no global config file",
+			reason:                telemetry.ConfigGlobalMisconfigured,
 			globalConfigurationId: "main",
 		},
 		{
 			testCaseName:    "error ide and linter defined in inner qodana yaml only",
+			reason:          telemetry.ConfigLinterMismatch,
 			localQodanaYaml: "local/qodana.yaml",
 		},
 		{
 			testCaseName:    "error local qodana yaml doesn't exist",
+			reason:          telemetry.ConfigFileMissing,
 			localQodanaYaml: "local/no-qodana.yaml",
 		},
 		{
 			testCaseName:            "error global configurations file doesn't exist",
+			reason:                  telemetry.ConfigGlobalMisconfigured,
 			globalConfigurationsDir: "global",
 			globalConfigurationId:   "main",
 		},
 		{
 			testCaseName:            "error global configuration id doesn't exist",
+			reason:                  telemetry.ConfigGlobalIdUnknown,
 			globalConfigurationsDir: "global",
 			globalConfigurationId:   "no-main",
 		},
 		{
 			testCaseName:            "error global configuration qodana yaml doesn't exist",
+			reason:                  telemetry.ConfigGlobalMisconfigured,
 			globalConfigurationsDir: "global",
 			globalConfigurationId:   "main",
 		},
 		{
 			testCaseName:    "error inner qodana yaml doesnt exist",
+			reason:          telemetry.ConfigImportMissing,
 			localQodanaYaml: "local/qodana.yaml",
 		},
 		{
 			testCaseName:    "error profile-path doesnt exist",
+			reason:          telemetry.ConfigProfileMissing,
 			localQodanaYaml: "local/qodana.yaml",
 		},
 		{
 			testCaseName:    "error profile-base-path doesnt exist",
+			reason:          telemetry.ConfigProfileMissing,
 			localQodanaYaml: "local/qodana.yaml",
 		},
 		{
+			testCaseName:    "error invalid yaml",
+			localQodanaYaml: "local/qodana.yaml",
+			reason:          telemetry.ConfigParseFailed,
+		},
+		{
 			testCaseName:    "error inner profile doesnt exist",
+			reason:          telemetry.ConfigProfileMissing,
 			localQodanaYaml: "local/qodana.yaml",
 		},
 	}
@@ -214,6 +234,7 @@ func TestError(t *testing.T) {
 				if err == nil {
 					assert.FailNow(t, "Expected to fail with error")
 				}
+				assert.Equal(t, tc.reason, FailureReason(err), err)
 				isEmptyConfigFiles := configFiles.ConfigDir == "" &&
 					configFiles.EffectiveQodanaYamlPath == "" &&
 					configFiles.LocalQodanaYamlPath == "" &&

@@ -342,7 +342,7 @@
               ],
               "dataType": "PRIMITIVE",
               "shouldBeAnonymized": false,
-              "description": "Where the configuration comes from"
+              "description": "Where the configuration comes from: the qodana.yaml of the project, a global configuration, both, or none"
             }
           ],
           "description": "Qodana configuration is loaded: the qodana.yaml of the project, a global configuration, both, or none. The linter reports the settings in qodana.usage.config"
@@ -376,6 +376,24 @@
               "dataType": "PRIMITIVE",
               "shouldBeAnonymized": false,
               "description": "Analysis id of the scan, which the linter gets too"
+            },
+            {
+              "path": "source",
+              "value": [
+                "{enum:local|global|local_and_global|none}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Where the configuration comes from: the qodana.yaml of the project, a global configuration, both, or none"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:config_file_missing|global_misconfigured|global_id_unknown|import_missing|profile_missing|linter_mismatch|loader_failed|parse_failed|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the configuration can't be loaded: config_file_missing, the --config file doesn't exist; global_misconfigured, the global configuration is given without its id or directory, or a file of it is missing; global_id_unknown, the global configuration id isn't in that file; import_missing, a file of imports doesn't exist; profile_missing, the profile file, its base or an include doesn't exist; linter_mismatch, the linter or the ide of an import is not the one of the root qodana.yaml; loader_failed, config-loader-cli fails for another reason; parse_failed, a configuration file isn't valid YAML or has a value of the wrong type: the qodana.yaml of the project, an import or a global configuration"
             }
           ],
           "description": "Qodana configuration can't be loaded: command.failed tells invalid_config"

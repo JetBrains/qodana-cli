@@ -21,10 +21,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"github.com/JetBrains/qodana-cli/internal/foundation/fs"
 	"github.com/JetBrains/qodana-cli/internal/platform/msg"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdyaml"
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
 	"github.com/JetBrains/qodana-cli/internal/platform/utils"
 	"github.com/JetBrains/qodana-cli/internal/tooling"
 	log "github.com/sirupsen/logrus"
@@ -40,6 +42,50 @@ type Files struct {
 	QodanaConfigJsonPath    string
 }
 
+// failure is an error of CreateEffectiveConfigFiles with the reason of config.failed.
+type failure struct {
+	reason string
+	err    error
+}
+
+func (f failure) Error() string { return f.err.Error() }
+
+func (f failure) Unwrap() error { return f.err }
+
+// FailureReason returns the reason of config.failed for an error of CreateEffectiveConfigFiles, empty if it is unknown.
+func FailureReason(err error) string {
+	var f failure
+	if errors.As(err, &f) {
+		return f.reason
+	}
+	return ""
+}
+
+// loaderFailures are the messages config-loader-cli prints for the errors of the user, always with the exit code 1:
+// TestError runs the bundled jar on each of them, so a reworded message fails it. Only the reason is sent. The order
+// and the case matter: the message of a missing qodana.yaml of a global configuration comes before the one of an
+// unknown id, which differs from it by a capital C only.
+var loaderFailures = []struct {
+	message *regexp.Regexp
+	reason  string
+}{
+	{regexp.MustCompile(`Error during YAML parsing`), telemetry.ConfigParseFailed},
+	{regexp.MustCompile(`imports file not found`), telemetry.ConfigImportMissing},
+	{regexp.MustCompile(`(include|profile\.path|profile\.base\.path) file not found`), telemetry.ConfigProfileMissing},
+	{regexp.MustCompile(`qodana\.yaml file for configuration .+ not found`), telemetry.ConfigGlobalMisconfigured},
+	{regexp.MustCompile(`Configuration .+ not found in`), telemetry.ConfigGlobalIdUnknown},
+}
+
+// loaderFailure returns the reason of config.failed for the output of a failed config-loader-cli.
+func loaderFailure(output string) string {
+	for _, f := range loaderFailures {
+		if f.message.MatchString(output) {
+			return f.reason
+		}
+	}
+	return telemetry.ConfigLoaderFailed
+}
+
 func CreateEffectiveConfigFiles(
 	cacheDir string,
 	localQodanaYamlFullPath string,
@@ -49,16 +95,16 @@ func CreateEffectiveConfigFiles(
 	logDir string,
 ) (Files, error) {
 	if globalConfigId != "" && globalConfigurationsDir == "" {
-		return Files{}, fmt.Errorf(
+		return Files{}, failure{telemetry.ConfigGlobalMisconfigured, fmt.Errorf(
 			"global configuration id %s is defined without global cofigurations directory",
 			globalConfigId,
-		)
+		)}
 	}
 	if globalConfigurationsDir != "" && globalConfigId == "" {
-		return Files{}, fmt.Errorf(
+		return Files{}, failure{telemetry.ConfigGlobalMisconfigured, fmt.Errorf(
 			"global configurations directory %s is defined without global configuration id",
 			globalConfigurationsDir,
-		)
+		)}
 	}
 	globalConfigurationsFile := ""
 	if globalConfigurationsDir != "" {
@@ -70,7 +116,14 @@ func CreateEffectiveConfigFiles(
 				globalConfigurationsYamlFilename,
 				globalConfigurationsDir,
 			)
-			return Files{}, fmt.Errorf("%s doesn't exist", globalConfigurationsFile)
+			return Files{}, failure{telemetry.ConfigGlobalMisconfigured, fmt.Errorf("%s doesn't exist", globalConfigurationsFile)}
+		}
+	}
+
+	if localQodanaYamlFullPath != "" && !isFileExists(localQodanaYamlFullPath) {
+		msg.ErrorMessage("Qodana configuration file %s not found", localQodanaYamlFullPath)
+		return Files{}, failure{
+			telemetry.ConfigFileMissing, fmt.Errorf("%s doesn't exist", localQodanaYamlFullPath),
 		}
 	}
 
@@ -82,28 +135,30 @@ func CreateEffectiveConfigFiles(
 		effectiveConfigDir,
 	)
 	if err != nil {
-		return Files{}, err
+		return Files{}, failure{telemetry.ConfigLoaderFailed, err}
 	}
 
 	log.Debugf("Creating effective configuration in '%s' directory, args: %v", effectiveConfigDir, args)
-	if _, _, res, err := utils.LaunchAndLog(logDir, "config-loader-cli", args); res > 0 || err != nil {
+	if stdout, stderr, res, err := utils.LaunchAndLog(logDir, "config-loader-cli", args); res > 0 || err != nil {
+		reason := telemetry.ConfigLoaderFailed
 		if err == nil {
+			reason = loaderFailure(stdout + "\n" + stderr)
 			err = errors.New("failed to create effective configuration")
 		} else {
 			err = fmt.Errorf("failed to create effective configuration: %v", err)
 		}
 		msg.ErrorMessage("Failed to create effective configuration.")
-		return Files{}, err
+		return Files{}, failure{reason, err}
 	}
 
 	effectiveQodanaYamlData, err := getEffectiveQodanaYamlData(effectiveConfigDir)
 	if err != nil {
-		return Files{}, err
+		return Files{}, failure{telemetry.ConfigLoaderFailed, err}
 	}
 
 	err = verifyEffectiveQodanaYamlIdeAndLinterMatchLocal(effectiveQodanaYamlData, localQodanaYamlFullPath)
 	if err != nil {
-		return Files{}, err
+		return Files{}, failure{telemetry.ConfigLinterMismatch, err}
 	}
 	msg.SuccessMessage("Loaded Qodana Configuration")
 	return effectiveQodanaYamlData, nil

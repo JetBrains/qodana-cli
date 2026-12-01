@@ -417,7 +417,7 @@ func LoadQodanaYamlByFullPath(fullPath string) QodanaYaml {
 	}
 	err = yaml.Unmarshal(yamlFile, q)
 	if err != nil {
-		telemetry.ConfigFailed()
+		telemetry.ConfigUnreadable()
 		log.Fatalf("Unmarshal: %v", err)
 	}
 	return *q

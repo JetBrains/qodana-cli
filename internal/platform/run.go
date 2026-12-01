@@ -102,7 +102,11 @@ func RunThirdPartyLinterAnalysis(
 		commonCtx.LogDir(),
 	)
 	if err != nil {
-		telemetry.ConfigFailed()
+		telemetry.ConfigFailed(
+			effectiveconfig.FailureReason(err),
+			localQodanaYamlFullPath != "",
+			cliOptions.GlobalConfigurationId != "",
+		)
 		log.Fatalf("Failed to load Qodana configuration %s", err)
 	}
 	telemetry.ConfigResolved(localQodanaYamlFullPath != "", cliOptions.GlobalConfigurationId != "")
