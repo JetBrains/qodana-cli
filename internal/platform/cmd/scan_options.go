@@ -228,7 +228,7 @@ func ComputeFlags(cmd *cobra.Command, options *CliOptions) error {
 		&options.Commit,
 		"commit",
 		"",
-		"Commit to start a diff run from. Only files changed between this commit and --diff-end will be analysed. If combined with --full-history, full history analysis will be started from the given commit.",
+		"Commit to start a diff run from. Only files changed between this commit and --diff-end will be analysed, so the commit must be in the repository: fetch the full git history. If combined with --full-history, full history analysis will be started from the given commit.",
 	)
 	flags.StringVar(
 		&options.FailThreshold,
@@ -307,7 +307,7 @@ func ComputeFlags(cmd *cobra.Command, options *CliOptions) error {
 		&options.DiffStart,
 		"diff-start",
 		"",
-		"Commit to start a diff run from. Only files changed between --diff-start and --diff-end will be analysed.",
+		"Commit to start a diff run from. Only files changed between --diff-start and --diff-end will be analysed. The commit must be in the repository: fetch the full git history.",
 	)
 	flags.StringVar(
 		&options.DiffEnd,

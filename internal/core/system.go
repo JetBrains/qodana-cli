@@ -20,6 +20,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -135,14 +136,8 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	}
 	scenario := c.DetermineRunScenario(startHash != "")
 	if scenario != corescan.RunScenarioDefault && !git.RevisionExists(c.RepositoryRoot(), startHash, c.LogDir()) {
-		msg.WarningMessageCI(
-			"Cannot run analysis for commit %s because it doesn't exist in the repository. Check that you retrieve the full git history before running Qodana.",
-			startHash,
-		)
-		scenario = corescan.RunScenarioDefault
-
-		// backoff to regular analysis
-		c = c.BackoffToDefaultAnalysisBecauseOfMissingCommit()
+		// a full analysis instead of the diff would report every problem of the project as new
+		log.Fatal(missingStartCommitMessage(startHash))
 	}
 
 	if err := installPlugins(c); err != nil {
@@ -167,6 +162,18 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 		log.Fatalf("Unknown run scenario %s", scenario)
 		panic("Unreachable")
 	}
+}
+
+// missingStartCommitMessage tells why a diff run can't start: its start commit isn't in the repository
+// (a shallow clone, or the project isn't a git repository) and how to fetch the full history.
+func missingStartCommitMessage(startHash string) string {
+	return fmt.Sprintf(
+		"Cannot run a diff analysis from commit %s because it doesn't exist in the repository. "+
+			"Fetch the full git history before running Qodana: for example, set fetch-depth: 0 in actions/checkout on GitHub Actions, "+
+			"GIT_DEPTH: 0 on GitLab CI, or run git fetch --unshallow. "+
+			"If you specified --repository-root, check that it points to the git repository of the project.",
+		startHash,
+	)
 }
 
 func runWithFullHistory(ctx context.Context, c corescan.Context, startHash string) int {

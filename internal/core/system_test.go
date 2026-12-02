@@ -17,6 +17,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -28,6 +29,7 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/core/corescan"
 	"github.com/JetBrains/qodana-cli/internal/platform"
 	"github.com/JetBrains/qodana-cli/internal/platform/product"
+	log "github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -563,4 +565,34 @@ func TestGetLatestVersion(t *testing.T) {
 
 	version := getLatestVersion()
 	assert.Equal(t, "2025.1.5", version)
+}
+
+// A diff run whose start commit isn't in the repository fails instead of analyzing the whole project.
+func TestRunAnalysisFailsOnMissingStartCommit(t *testing.T) {
+	tests := map[string]corescan.ContextBuilder{
+		"diff-start": {DiffStart: "0123456789abcdef0123456789abcdef01234567"},
+		"commit":     {Commit: "0123456789abcdef0123456789abcdef01234567"},
+	}
+	for name, b := range tests {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir() // not a git repository, so no commit exists in it
+			b.ProjectDir = dir
+			b.RepositoryRoot = dir
+			b.ResultsDir = filepath.Join(dir, "results")
+			b.LogDir = filepath.Join(dir, "log")
+			b.Analyser = &product.PathNativeAnalyzer{Path: "smth"}
+
+			var out bytes.Buffer
+			logger := log.StandardLogger()
+			prevOut, prevExit := logger.Out, logger.ExitFunc
+			defer func() { logger.Out, logger.ExitFunc = prevOut, prevExit }()
+			logger.SetOutput(&out)
+			type fatalExit struct{}
+			logger.ExitFunc = func(int) { panic(fatalExit{}) }
+
+			assert.PanicsWithValue(t, fatalExit{}, func() { RunAnalysis(context.Background(), b.Build()) })
+			assert.Contains(t, out.String(), "Cannot run a diff analysis from commit 0123456789abcdef0123456789abcdef01234567")
+			assert.Contains(t, out.String(), "fetch-depth: 0")
+		})
+	}
 }
