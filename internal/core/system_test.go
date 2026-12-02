@@ -17,20 +17,21 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/JetBrains/qodana-cli/internal/core/corescan"
 	"github.com/JetBrains/qodana-cli/internal/platform"
+	"github.com/JetBrains/qodana-cli/internal/platform/git"
 	"github.com/JetBrains/qodana-cli/internal/platform/product"
-	log "github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type MockAnalysisRunner struct {
@@ -567,32 +568,57 @@ func TestGetLatestVersion(t *testing.T) {
 	assert.Equal(t, "2025.1.5", version)
 }
 
-// A diff run whose start commit isn't in the repository fails instead of analyzing the whole project.
-func TestRunAnalysisFailsOnMissingStartCommit(t *testing.T) {
-	tests := map[string]corescan.ContextBuilder{
-		"diff-start": {DiffStart: "0123456789abcdef0123456789abcdef01234567"},
-		"commit":     {Commit: "0123456789abcdef0123456789abcdef01234567"},
+// A diff run whose start commit isn't in the repository fails before the linter is prepared
+// instead of analyzing the whole project.
+func TestCheckDiffRun(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
 	}
-	for name, b := range tests {
+	origin := git.NewGitRepo(t)
+	origin.WriteFile("file.txt", "first")
+	first := origin.CommitAll("first")
+	origin.WriteFile("file.txt", "second")
+	second := origin.CommitAll("second")
+	shallow := origin.CloneShallow().Dir() // has only the second commit
+	full := origin.Clone().Dir()
+
+	// a temp dir inside some repository would otherwise be part of it
+	notRepository := t.TempDir()
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(notRepository))
+
+	native := &product.PathNativeAnalyzer{Path: "smth"}
+	tests := map[string]struct {
+		analyzer  product.Analyzer
+		root      string
+		commit    string
+		diffStart string
+		wantError string
+	}{
+		"no diff":                         {analyzer: native, root: notRepository},
+		"diff-start in a shallow clone":   {analyzer: native, root: shallow, diffStart: first, wantError: first},
+		"commit in a shallow clone":       {analyzer: native, root: shallow, commit: first, wantError: first},
+		"CI commit in a shallow clone":    {analyzer: native, root: shallow, commit: "CI" + first, wantError: first},
+		"head commit in a shallow clone":  {analyzer: native, root: shallow, diffStart: second},
+		"diff-start in a full clone":      {analyzer: native, root: full, diffStart: first},
+		"diff-start in no git repository": {analyzer: native, root: notRepository, diffStart: first, wantError: first},
+		"container checks in its image":   {analyzer: product.JvmLinter.DockerAnalyzer(), root: shallow, diffStart: first},
+		"conflicting commits": {
+			analyzer: native, root: full, commit: first, diffStart: second, wantError: "conflicting CLI arguments",
+		},
+	}
+	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			dir := t.TempDir() // not a git repository, so no commit exists in it
-			b.ProjectDir = dir
-			b.RepositoryRoot = dir
-			b.ResultsDir = filepath.Join(dir, "results")
-			b.LogDir = filepath.Join(dir, "log")
-			b.Analyser = &product.PathNativeAnalyzer{Path: "smth"}
-
-			var out bytes.Buffer
-			logger := log.StandardLogger()
-			prevOut, prevExit := logger.Out, logger.ExitFunc
-			defer func() { logger.Out, logger.ExitFunc = prevOut, prevExit }()
-			logger.SetOutput(&out)
-			type fatalExit struct{}
-			logger.ExitFunc = func(int) { panic(fatalExit{}) }
-
-			assert.PanicsWithValue(t, fatalExit{}, func() { RunAnalysis(context.Background(), b.Build()) })
-			assert.Contains(t, out.String(), "Cannot run a diff analysis from commit 0123456789abcdef0123456789abcdef01234567")
-			assert.Contains(t, out.String(), "fetch-depth: 0")
+			err := CheckDiffRun(tt.analyzer, tt.root, tt.commit, tt.diffStart, "", t.TempDir())
+			if tt.wantError == "" {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantError)
+			if tt.wantError == first {
+				assert.Contains(t, err.Error(), "Cannot run a diff analysis from commit "+first)
+				assert.Contains(t, err.Error(), "fetch-depth: 0")
+			}
 		})
 	}
 }

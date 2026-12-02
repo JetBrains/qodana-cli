@@ -20,6 +20,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -34,6 +35,7 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/platform/git"
 	"github.com/JetBrains/qodana-cli/internal/platform/msg"
 	"github.com/JetBrains/qodana-cli/internal/platform/nuget"
+	"github.com/JetBrains/qodana-cli/internal/platform/product"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
 	"github.com/JetBrains/qodana-cli/internal/platform/utils"
 	cienvironment "github.com/cucumber/ci-environment/go"
@@ -126,19 +128,12 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	log.Debug("Running analysis with options")
 	platform.LogContext(&c)
 
-	if !utils.IsInstalled("git") && (c.Commit() != "" || c.DiffStart() != "" || c.DiffEnd() != "") {
-		log.Fatal("Cannot use git related functionality without a git executable")
-	}
-
+	// CheckDiffRun has checked git and the start commit of a diff before the linter was prepared
 	startHash, err := c.StartHash()
 	if err != nil {
 		log.Fatal(err)
 	}
 	scenario := c.DetermineRunScenario(startHash != "")
-	if scenario != corescan.RunScenarioDefault && !git.RevisionExists(c.RepositoryRoot(), startHash, c.LogDir()) {
-		// a full analysis instead of the diff would report every problem of the project as new
-		log.Fatal(missingStartCommitMessage(startHash))
-	}
 
 	if err := installPlugins(c); err != nil {
 		log.Fatalf("Failed to install plugins: %v", err)
@@ -160,6 +155,38 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 		log.Fatalf("Unknown run scenario %s", scenario)
 		panic("Unreachable")
 	}
+}
+
+// CheckDiffRun fails a diff run that can't run as a diff before the linter is downloaded or its image is pulled:
+// git is missing, --commit and --diff-start conflict, or the start commit isn't in the repository. A full analysis
+// instead of the diff would report every problem of the project as new. A container analyzer leaves the start
+// commit to the CLI in its image, which runs this check itself.
+func CheckDiffRun(
+	analyzer product.Analyzer,
+	repositoryRoot string,
+	commit string,
+	diffStart string,
+	diffEnd string,
+	logDir string,
+) error {
+	commit = corescan.NormalizeCommit(commit)
+	if commit == "" && diffStart == "" && diffEnd == "" {
+		return nil
+	}
+	if !utils.IsInstalled("git") {
+		return errors.New("Cannot use git related functionality without a git executable")
+	}
+	startHash, err := corescan.StartHash(commit, diffStart)
+	if err != nil {
+		return err
+	}
+	if startHash == "" || analyzer.IsContainer() {
+		return nil
+	}
+	if !git.RevisionExists(repositoryRoot, startHash, logDir) {
+		return errors.New(missingStartCommitMessage(startHash))
+	}
+	return nil
 }
 
 // missingStartCommitMessage tells why a diff run can't start: its start commit isn't in the repository

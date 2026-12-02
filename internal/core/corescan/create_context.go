@@ -18,7 +18,6 @@ package corescan
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/JetBrains/qodana-cli/internal/core/startup"
 	platformcmd "github.com/JetBrains/qodana-cli/internal/platform/cmd"
@@ -43,7 +42,7 @@ func CreateContext(
 		}
 	}
 
-	commit := strings.TrimPrefix(cliOptions.Commit, "CI")
+	commit := NormalizeCommit(cliOptions.Commit)
 
 	return ContextBuilder{
 		Analyser:                  commonCtx.Analyzer,

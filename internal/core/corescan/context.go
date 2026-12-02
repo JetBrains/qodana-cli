@@ -335,15 +335,25 @@ func arrayCopy(arr []string) []string {
 }
 
 func (c Context) StartHash() (string, error) {
+	return StartHash(c.Commit(), c.DiffStart())
+}
+
+// NormalizeCommit returns the commit of --commit without the CI prefix that some CI integrations add to it.
+func NormalizeCommit(commit string) string {
+	return strings.TrimPrefix(commit, "CI")
+}
+
+// StartHash returns the start commit of a diff run from the normalized --commit and --diff-start, empty without a diff.
+func StartHash(commit string, diffStart string) (string, error) {
 	switch {
-	case c.Commit() == c.DiffStart():
-		return c.Commit(), nil
-	case c.Commit() == "":
-		return c.DiffStart(), nil
-	case c.DiffStart() == "":
-		return c.Commit(), nil
+	case commit == diffStart:
+		return commit, nil
+	case commit == "":
+		return diffStart, nil
+	case diffStart == "":
+		return commit, nil
 	default:
-		return "", fmt.Errorf("conflicting CLI arguments: --commit=%s --diff-start=%s", c.Commit(), c.DiffStart())
+		return "", fmt.Errorf("conflicting CLI arguments: --commit=%s --diff-start=%s", commit, diffStart)
 	}
 }
 

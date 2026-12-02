@@ -74,6 +74,18 @@ But you can always override qodana.yaml options with the following command-line 
 			)
 			oldReportUrl := cloud.GetReportUrl(commonCtx.ResultsDir)
 			checkProjectDir(commonCtx.ProjectDir)
+			// fail a diff that can't run before minutes go to downloading the linter or pulling its image
+			err := core.CheckDiffRun(
+				commonCtx.Analyzer,
+				commonCtx.RepositoryRoot,
+				cliOptions.Commit,
+				cliOptions.DiffStart,
+				cliOptions.DiffEnd,
+				commonCtx.LogDir(),
+			)
+			if err != nil {
+				log.Fatal(err)
+			}
 
 			preparedHost := startup.PrepareHost(commonCtx)
 
