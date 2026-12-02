@@ -87,7 +87,6 @@ func CreateContext(
 		GenerateCodeClimateReport: cliOptions.GenerateCodeClimateReport,
 		SendBitBucketInsights:     cliOptions.SendBitBucketInsights,
 		SkipPull:                  cliOptions.SkipPull,
-		FullHistory:               cliOptions.FullHistory,
 		ApplyFixes:                cliOptions.ApplyFixes,
 		Cleanup:                   cliOptions.Cleanup,
 		FixesStrategy:             cliOptions.FixesStrategy,

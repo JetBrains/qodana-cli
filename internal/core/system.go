@@ -126,7 +126,7 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	log.Debug("Running analysis with options")
 	platform.LogContext(&c)
 
-	if !utils.IsInstalled("git") && (c.FullHistory() || c.Commit() != "" || c.DiffStart() != "" || c.DiffEnd() != "") {
+	if !utils.IsInstalled("git") && (c.Commit() != "" || c.DiffStart() != "" || c.DiffEnd() != "") {
 		log.Fatal("Cannot use git related functionality without a git executable")
 	}
 
@@ -148,8 +148,6 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 		utils.Bootstrap(c.QodanaYamlConfig().Bootstrap, c.ProjectDir())
 	}
 	switch scenario {
-	case corescan.RunScenarioFullHistory:
-		return runWithFullHistory(ctx, c, startHash)
 	case corescan.RunScenarioScoped:
 		analyzer := NewScopedAnalyzer(ctx, c, startHash, c.DiffEnd(), defaultRunner)
 		return analyzer.RunAnalysis()
@@ -174,58 +172,6 @@ func missingStartCommitMessage(startHash string) string {
 			"If you specified --repository-root, check that it points to the git repository of the project.",
 		startHash,
 	)
-}
-
-func runWithFullHistory(ctx context.Context, c corescan.Context, startHash string) int {
-	remoteUrl, err := git.RemoteUrl(c.RepositoryRoot(), c.LogDir())
-	if err != nil {
-		log.Fatal(err)
-	}
-	branch, err := git.Branch(c.RepositoryRoot(), c.LogDir())
-	if err != nil {
-		log.Fatal(err)
-	}
-	if remoteUrl == "" && branch == "" {
-		log.Fatal("Please check that project is located within the Git repo. If you specified --repository-root option, check that it points to the right directory.")
-	}
-
-	err = git.Clean(c.RepositoryRoot(), c.LogDir())
-	if err != nil {
-		log.Fatal(err)
-	}
-	revisions := git.Revisions(c.RepositoryRoot())
-	allCommits := len(revisions)
-	counter := 0
-	var exitCode int
-
-	if startHash != "" {
-		for i, revision := range revisions {
-			counter++
-			if revision == startHash {
-				revisions = revisions[i:]
-				break
-			}
-		}
-	}
-
-	for _, revision := range revisions {
-		counter++
-
-		msg.WarningMessage("[%d/%d] Running analysis for revision %s", counter+1, allCommits, revision)
-		err = git.CheckoutAndUpdateSubmodule(c.RepositoryRoot(), revision, true, c.LogDir())
-		if err != nil {
-			log.Fatal(err)
-		}
-		msg.EmptyMessage()
-
-		contextForAnalysis := c.WithVcsEnvForFullHistoryAnalysisIteration(remoteUrl, branch, revision)
-		exitCode = runQodana(ctx, contextForAnalysis)
-	}
-	err = git.CheckoutAndUpdateSubmodule(c.RepositoryRoot(), branch, true, c.LogDir())
-	if err != nil {
-		log.Fatal(err)
-	}
-	return exitCode
 }
 
 func runQodana(ctx context.Context, c corescan.Context) int {

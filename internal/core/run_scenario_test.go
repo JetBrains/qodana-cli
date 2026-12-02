@@ -34,34 +34,7 @@ func TestQodanaOptions_determineRunScenario(t *testing.T) {
 		args args
 		want corescan.RunScenario
 	}{
-		{
-			name: "full history for .NET",
-			args: args{
-				c: corescan.ContextBuilder{
-					FullHistory: true,
-					Prod: product.Product{
-						Code: product.QDNET,
-					},
-					Analyser: &product.PathNativeAnalyzer{Path: "smth"},
-				},
-				hasStartHash: true,
-			},
-			want: corescan.RunScenarioFullHistory,
-		},
-		{
-			name: "full history for not .NET",
-			args: args{
-				c: corescan.ContextBuilder{
-					FullHistory: true,
-					Prod: product.Product{
-						Code: product.QDJVM,
-					},
-					Analyser: &product.PathNativeAnalyzer{Path: "smth"},
-				},
-				hasStartHash: true,
-			},
-			want: corescan.RunScenarioFullHistory,
-		},
+
 		{
 			name: "default .NET",
 			args: args{

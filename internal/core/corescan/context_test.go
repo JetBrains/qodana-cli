@@ -75,7 +75,6 @@ func TestContextBuilder_Build(t *testing.T) {
 		GenerateCodeClimateReport: true,
 		SendBitBucketInsights:     true,
 		SkipPull:                  true,
-		FullHistory:               false,
 		ApplyFixes:                true,
 		Cleanup:                   false,
 		FixesStrategy:             "apply",
@@ -135,7 +134,6 @@ func TestContextBuilder_Build(t *testing.T) {
 	assert.True(t, ctx.GenerateCodeClimateReport())
 	assert.True(t, ctx.SendBitBucketInsights())
 	assert.True(t, ctx.SkipPull())
-	assert.False(t, ctx.FullHistory())
 	assert.True(t, ctx.ApplyFixes())
 	assert.False(t, ctx.Cleanup())
 	assert.Equal(t, "apply", ctx.FixesStrategy())
@@ -227,34 +225,25 @@ func TestContext_StartHash(t *testing.T) {
 func TestContext_DetermineRunScenario(t *testing.T) {
 	tests := []struct {
 		name         string
-		fullHistory  bool
 		hasStartHash bool
 		isContainer  bool
 		reversePr    bool
 		expected     RunScenario
 	}{
-		{
-			name:         "full history mode",
-			fullHistory:  true,
-			hasStartHash: true,
-			expected:     RunScenarioFullHistory,
-		},
+
 		{
 			name:         "no start hash",
-			fullHistory:  false,
 			hasStartHash: false,
 			expected:     RunScenarioDefault,
 		},
 		{
 			name:         "container mode",
-			fullHistory:  false,
 			hasStartHash: true,
 			isContainer:  true,
 			expected:     RunScenarioDefault,
 		},
 		{
 			name:         "reverse PR analysis",
-			fullHistory:  false,
 			hasStartHash: true,
 			isContainer:  false,
 			reversePr:    true,
@@ -262,7 +251,6 @@ func TestContext_DetermineRunScenario(t *testing.T) {
 		},
 		{
 			name:         "scoped scenario",
-			fullHistory:  false,
 			hasStartHash: true,
 			isContainer:  false,
 			reversePr:    false,
@@ -280,7 +268,6 @@ func TestContext_DetermineRunScenario(t *testing.T) {
 			}
 
 			ctx := ContextBuilder{
-				FullHistory:       tt.fullHistory,
 				ReversePrAnalysis: tt.reversePr,
 				Analyser:          analyser,
 			}.Build()
@@ -455,7 +442,6 @@ func TestIsScopedScenario(t *testing.T) {
 		{RunScenarioScoped, true},
 		{RunScenarioReversedScoped, true},
 		{RunScenarioDefault, false},
-		{RunScenarioFullHistory, false},
 	}
 
 	for _, tt := range tests {

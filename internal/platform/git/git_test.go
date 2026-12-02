@@ -189,30 +189,6 @@ func TestCheckout(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestClean(t *testing.T) {
-	repo := NewGitRepo(t)
-	repo.CommitAll("commit")
-	logdir := t.TempDir()
-
-	repo.WriteFile("untracked.txt", "test")
-
-	err := Clean(repo.Dir(), logdir)
-	assert.NoError(t, err)
-
-	_, err = os.Stat(filepath.Join(repo.Dir(), "untracked.txt"))
-	assert.True(t, errors.Is(err, os.ErrNotExist))
-}
-
-func TestRevisions(t *testing.T) {
-	repo := NewGitRepo(t)
-	repo.CommitAll("commit")
-	repo.CommitAll("commit")
-	repo.CommitAll("commit")
-
-	revisions := Revisions(repo.Dir())
-	assert.GreaterOrEqual(t, len(revisions), 3)
-}
-
 func TestRemoteUrl(t *testing.T) {
 	logdir := t.TempDir()
 	repo := NewGitRepo(t)

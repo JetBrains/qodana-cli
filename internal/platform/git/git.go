@@ -25,7 +25,6 @@ import (
 
 	"github.com/JetBrains/qodana-cli/internal/foundation/algorithm"
 	"github.com/JetBrains/qodana-cli/internal/foundation/exec"
-	"github.com/JetBrains/qodana-cli/internal/foundation/str"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
 	log "github.com/sirupsen/logrus"
 )
@@ -246,17 +245,6 @@ func submoduleUpdate(cwd string, force bool, logdir string) error {
 	}
 	_, _, err := gitRun(cwd, []string{"submodule", "update", "--init", "--recursive", "--force"}, logdir)
 	return err
-}
-
-// Clean cleans the git repository.
-func Clean(cwd string, logdir string) error {
-	_, _, err := gitRun(cwd, []string{"clean", "-fdx"}, logdir)
-	return err
-}
-
-// Revisions returns the list of commits of the git repository in chronological order.
-func Revisions(cwd string) []string {
-	return str.Reverse(Log(cwd, "%H", 0))
 }
 
 // Root returns absolute path of repo root
