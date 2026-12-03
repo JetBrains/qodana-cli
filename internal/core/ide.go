@@ -181,12 +181,17 @@ func GetIdeArgs(c corescan.Context) []string {
 	if linter.SupportFixes {
 		applyFixes := c.ApplyFixes()
 		cleanup := c.Cleanup()
+		// without an argument the linter applies fixesStrategy of qodana.yaml: none must be passed to override it,
+		// like in the intermediate runs of a diff
+		noFixes := false
 		if c.FixesStrategy() != "" {
 			switch strings.ToLower(c.FixesStrategy()) {
 			case "apply":
 				applyFixes = true
 			case "cleanup":
 				cleanup = true
+			case "none":
+				noFixes = true
 			default:
 				break
 			}
@@ -196,12 +201,16 @@ func GetIdeArgs(c corescan.Context) []string {
 				arguments = append(arguments, "--apply-fixes")
 			} else if cleanup {
 				arguments = append(arguments, "--cleanup")
+			} else if noFixes {
+				arguments = append(arguments, "--fixes-strategy", "none")
 			}
 		} else { // remove this block in 2023.3 or later
 			if applyFixes {
 				arguments = append(arguments, "--fixes-strategy", "apply")
 			} else if cleanup {
 				arguments = append(arguments, "--fixes-strategy", "cleanup")
+			} else if noFixes {
+				arguments = append(arguments, "--fixes-strategy", "none")
 			}
 		}
 	}

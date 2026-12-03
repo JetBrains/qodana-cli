@@ -411,6 +411,48 @@ func TestCliArgs(t *testing.T) {
 			},
 		},
 		{
+			name:         "--fixes-strategy=none overrides qodana.yaml for new versions",
+			majorVersion: "2023.3",
+			cb: corescan.ContextBuilder{
+				ProjectDir:     projectDir,
+				RepositoryRoot: projectDir,
+				CacheDir:       cacheDir,
+				ResultsDir:     resultsDir,
+				FixesStrategy:  "none",
+				Analyser:       product.JvmLinter.NativeAnalyzer(),
+			},
+			res: []string{
+				filepath.FromSlash("/opt/idea/bin/idea.sh"),
+				"inspect",
+				"qodana",
+				"--fixes-strategy",
+				"none",
+				projectDir,
+				resultsDir,
+			},
+		},
+		{
+			name:         "--cleanup wins over --fixes-strategy=none",
+			majorVersion: "2023.3",
+			cb: corescan.ContextBuilder{
+				ProjectDir:     projectDir,
+				RepositoryRoot: projectDir,
+				CacheDir:       cacheDir,
+				ResultsDir:     resultsDir,
+				Cleanup:        true,
+				FixesStrategy:  "none",
+				Analyser:       product.JvmLinter.NativeAnalyzer(),
+			},
+			res: []string{
+				filepath.FromSlash("/opt/idea/bin/idea.sh"),
+				"inspect",
+				"qodana",
+				"--cleanup",
+				projectDir,
+				resultsDir,
+			},
+		},
+		{
 			name:         "no --config-dir in <251",
 			majorVersion: "2024.3",
 			cb: corescan.ContextBuilder{
@@ -1588,4 +1630,27 @@ func TestPluginProperties_ReceiveYamlCommonPropertyOverrides(t *testing.T) {
 	expected := "-Didea.config.path=.qodana/config/idea"
 	assert.Contains(t, pluginProperties, expected)
 	assert.Contains(t, scanProperties, expected)
+}
+
+// The intermediate runs of a diff must not apply fixesStrategy of qodana.yaml, which the linter reads without
+// an argument.
+func TestIntermediateDiffRunsApplyNoFixes(t *testing.T) {
+	c := corescan.ContextBuilder{
+		ResultsDir: t.TempDir(),
+		LogDir:     t.TempDir(),
+		ApplyFixes: true,
+		Analyser:   product.JvmLinter.NativeAnalyzer(),
+		Prod:       product.Product{Version: "2025.3"},
+	}.Build()
+	for name, stage := range map[string]corescan.Context{
+		"scoped start":       c.FirstStageOfScopedScript("scope"),
+		"reversed-scope new": c.FirstStageOfReverseScopedScript("scope"),
+		"reversed-scope old": c.SecondStageOfReverseScopedScript("scope", "start.sarif.json"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := GetIdeArgs(stage)
+			assert.Subset(t, args, []string{"--fixes-strategy", "none"})
+			assert.NotContains(t, args, "--apply-fixes")
+		})
+	}
 }
