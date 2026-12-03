@@ -69,6 +69,7 @@ type CliOptions struct {
 	SkipPull                  bool
 	ClearCache                bool
 	ConfigName                string
+	FullHistory               bool
 	ApplyFixes                bool
 	Cleanup                   bool
 	FixesStrategy             string // note: deprecated option
@@ -217,11 +218,17 @@ func ComputeFlags(cmd *cobra.Command, options *CliOptions) error {
 		false,
 		"Include in the output report the results from the baseline run that are absent in the current run",
 	)
+	flags.BoolVar(
+		&options.FullHistory,
+		"full-history",
+		false,
+		"Go through the full commit history and run the analysis on each commit. If combined with --commit, analysis will be started from the given commit. Could take a long time.",
+	)
 	flags.StringVar(
 		&options.Commit,
 		"commit",
 		"",
-		"Commit to start a diff run from. Only files changed between this commit and --diff-end will be analysed. The commit must be in the repository, so fetch the full git history (no shallow clone).",
+		"Commit to start a diff run from. Only files changed between this commit and --diff-end will be analysed. If combined with --full-history, full history analysis will be started from the given commit. The commit must be in the repository, so fetch the full git history (no shallow clone).",
 	)
 	flags.StringVar(
 		&options.FailThreshold,
@@ -420,6 +427,7 @@ func ComputeFlags(cmd *cobra.Command, options *CliOptions) error {
 		return err
 	}
 
+	cmd.MarkFlagsMutuallyExclusive("script", "full-history")
 	cmd.MarkFlagsMutuallyExclusive("commit", "script", "diff-start")
 	cmd.MarkFlagsMutuallyExclusive("profile-name", "profile-path")
 	cmd.MarkFlagsMutuallyExclusive("apply-fixes", "cleanup")

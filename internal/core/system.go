@@ -143,6 +143,8 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 		utils.Bootstrap(c.QodanaYamlConfig().Bootstrap, c.ProjectDir())
 	}
 	switch scenario {
+	case corescan.RunScenarioFullHistory:
+		return runWithFullHistory(ctx, c, startHash)
 	case corescan.RunScenarioScoped:
 		analyzer := NewScopedAnalyzer(ctx, c, startHash, c.DiffEnd(), defaultRunner)
 		return analyzer.RunAnalysis()
@@ -157,20 +159,22 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	}
 }
 
-// CheckDiffRun fails a diff run that can't run as a diff before the linter is downloaded or its image is pulled:
-// git is missing, --commit and --diff-start conflict, or the start commit isn't in the repository. A full analysis
-// instead of the diff would report every problem of the project as new. A container analyzer leaves the start
-// commit to the CLI in its image, which runs this check itself.
+// CheckDiffRun fails a diff or full-history run that can't run as asked before the linter is downloaded or its
+// image is pulled: git is missing, --commit and --diff-start conflict, or the start commit isn't in the repository.
+// A full analysis instead of the diff would report every problem of the project as new, and a full history would
+// analyze every commit instead of starting from the given one. A diff with a container analyzer leaves the start
+// commit to the CLI in its image, which runs this check itself; a full history goes through the commits on the host.
 func CheckDiffRun(
 	analyzer product.Analyzer,
 	repositoryRoot string,
+	fullHistory bool,
 	commit string,
 	diffStart string,
 	diffEnd string,
 	logDir string,
 ) error {
 	commit = corescan.NormalizeCommit(commit)
-	if commit == "" && diffStart == "" && diffEnd == "" {
+	if !fullHistory && commit == "" && diffStart == "" && diffEnd == "" {
 		return nil
 	}
 	if !utils.IsInstalled("git") {
@@ -180,25 +184,82 @@ func CheckDiffRun(
 	if err != nil {
 		return err
 	}
-	if startHash == "" || analyzer.IsContainer() {
+	if startHash == "" || (analyzer.IsContainer() && !fullHistory) {
 		return nil
 	}
 	if !git.RevisionExists(repositoryRoot, startHash, logDir) {
-		return errors.New(missingStartCommitMessage(startHash))
+		return errors.New(missingStartCommitMessage(startHash, fullHistory))
 	}
 	return nil
 }
 
-// missingStartCommitMessage tells why a diff run can't start: its start commit isn't in the repository
-// (a shallow clone, or the project isn't a git repository) and how to fetch the full history.
-func missingStartCommitMessage(startHash string) string {
+// missingStartCommitMessage tells why a diff or full-history run can't start: its start commit isn't in the
+// repository (a shallow clone, or the project isn't a git repository) and how to fetch the full history.
+func missingStartCommitMessage(startHash string, fullHistory bool) string {
+	run := "a diff analysis"
+	if fullHistory {
+		run = "a full history analysis"
+	}
 	return fmt.Sprintf(
-		"Cannot run a diff analysis from commit %s because it doesn't exist in the repository. "+
+		"Cannot run %s from commit %s because it doesn't exist in the repository. "+
 			"Fetch the full git history before running Qodana: for example, set fetch-depth: 0 in actions/checkout on GitHub Actions, "+
 			"GIT_DEPTH: 0 on GitLab CI, or run git fetch --unshallow. "+
 			"If you specified --repository-root, check that it points to the git repository of the project.",
+		run,
 		startHash,
 	)
+}
+
+func runWithFullHistory(ctx context.Context, c corescan.Context, startHash string) int {
+	remoteUrl, err := git.RemoteUrl(c.RepositoryRoot(), c.LogDir())
+	if err != nil {
+		log.Fatal(err)
+	}
+	branch, err := git.Branch(c.RepositoryRoot(), c.LogDir())
+	if err != nil {
+		log.Fatal(err)
+	}
+	if remoteUrl == "" && branch == "" {
+		log.Fatal("Please check that project is located within the Git repo. If you specified --repository-root option, check that it points to the right directory.")
+	}
+
+	err = git.Clean(c.RepositoryRoot(), c.LogDir())
+	if err != nil {
+		log.Fatal(err)
+	}
+	revisions := git.Revisions(c.RepositoryRoot())
+	allCommits := len(revisions)
+	counter := 0
+	var exitCode int
+
+	if startHash != "" {
+		for i, revision := range revisions {
+			counter++
+			if revision == startHash {
+				revisions = revisions[i:]
+				break
+			}
+		}
+	}
+
+	for _, revision := range revisions {
+		counter++
+
+		msg.WarningMessage("[%d/%d] Running analysis for revision %s", counter+1, allCommits, revision)
+		err = git.CheckoutAndUpdateSubmodule(c.RepositoryRoot(), revision, true, c.LogDir())
+		if err != nil {
+			log.Fatal(err)
+		}
+		msg.EmptyMessage()
+
+		contextForAnalysis := c.WithVcsEnvForFullHistoryAnalysisIteration(remoteUrl, branch, revision)
+		exitCode = runQodana(ctx, contextForAnalysis)
+	}
+	err = git.CheckoutAndUpdateSubmodule(c.RepositoryRoot(), branch, true, c.LogDir())
+	if err != nil {
+		log.Fatal(err)
+	}
+	return exitCode
 }
 
 func runQodana(ctx context.Context, c corescan.Context) int {

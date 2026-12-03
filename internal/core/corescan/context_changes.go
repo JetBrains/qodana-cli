@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/JetBrains/qodana-cli/internal/core/startup"
+	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
 )
 
 // All changes of Context must be defined clearly by usecase and business logic
@@ -29,6 +30,13 @@ import (
 // Why? We want to restrict changes at all, for details see doc on Context
 //
 // package-internal functions can be "builder" type, like withEnv
+
+func (c Context) WithVcsEnvForFullHistoryAnalysisIteration(remoteUrl string, branch string, revision string) Context {
+	return c.
+		withEnv(qdenv.QodanaRemoteUrl, remoteUrl, true).
+		withEnv(qdenv.QodanaBranch, branch, true).
+		withEnv(qdenv.QodanaRevision, revision, true)
+}
 
 func (c Context) WithEnvExtractedFromOsEnv(key string, value string) Context {
 	return c.withEnv(key, value, false)

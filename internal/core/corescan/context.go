@@ -31,6 +31,7 @@ import (
 
 const (
 	RunScenarioDefault        = "default"
+	RunScenarioFullHistory    = "full-history"
 	RunScenarioScoped         = "scope"
 	RunScenarioReversedScoped = "reversed-scope"
 )
@@ -102,6 +103,7 @@ type Context struct {
 	generateCodeClimateReport bool
 	sendBitBucketInsights     bool
 	skipPull                  bool
+	fullHistory               bool
 	applyFixes                bool
 	cleanup                   bool
 	fixesStrategy             string
@@ -181,6 +183,7 @@ func (c Context) PrintProblems() bool                { return c.printProblems }
 func (c Context) GenerateCodeClimateReport() bool    { return c.generateCodeClimateReport }
 func (c Context) SendBitBucketInsights() bool        { return c.sendBitBucketInsights }
 func (c Context) SkipPull() bool                     { return c.skipPull }
+func (c Context) FullHistory() bool                  { return c.fullHistory }
 func (c Context) ApplyFixes() bool                   { return c.applyFixes }
 func (c Context) Cleanup() bool                      { return c.cleanup }
 func (c Context) FixesStrategy() string              { return c.fixesStrategy }
@@ -242,6 +245,7 @@ type ContextBuilder struct {
 	GenerateCodeClimateReport bool
 	SendBitBucketInsights     bool
 	SkipPull                  bool
+	FullHistory               bool
 	ApplyFixes                bool
 	Cleanup                   bool
 	FixesStrategy             string
@@ -306,6 +310,7 @@ func (b ContextBuilder) Build() Context {
 		generateCodeClimateReport: b.GenerateCodeClimateReport,
 		sendBitBucketInsights:     b.SendBitBucketInsights,
 		skipPull:                  b.SkipPull,
+		fullHistory:               b.FullHistory,
 		applyFixes:                b.ApplyFixes,
 		cleanup:                   b.Cleanup,
 		fixesStrategy:             b.FixesStrategy,
@@ -359,6 +364,8 @@ func StartHash(commit string, diffStart string) (string, error) {
 
 func (c Context) DetermineRunScenario(hasStartHash bool) RunScenario {
 	switch {
+	case c.FullHistory():
+		return RunScenarioFullHistory
 	case !hasStartHash:
 		return RunScenarioDefault
 	case c.analyser.IsContainer():
