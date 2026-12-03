@@ -204,7 +204,7 @@ func missingCommitMessage(hash string) string {
 		hash,
 	)
 	if qdenv.IsContainer() {
-		// a CLI on the host has already checked the commit: then git here doesn't see the repository
+		// with a CLI on the host, which has checked the commit, git here may not see the repository
 		message += " If the host has the full history, check that git in the container can access the repository: " +
 			"a git worktree, for example, points to a path the container doesn't mount."
 	}

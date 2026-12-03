@@ -636,6 +636,7 @@ func TestCheckDiffRun(t *testing.T) {
 
 // In the image, a commit the host has can be missing when git there can't see the repository.
 func TestMissingCommitMessageInContainer(t *testing.T) {
+	t.Setenv(qdenv.QodanaDockerEnv, "")
 	assert.NotContains(t, missingCommitMessage("abc"), "in the container")
 	t.Setenv(qdenv.QodanaDockerEnv, "1")
 	assert.Contains(t, missingCommitMessage("abc"), "check that git in the container can access the repository")
