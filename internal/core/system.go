@@ -173,19 +173,18 @@ func CheckDiffRun(commonCtx commoncontext.Context, o platformcmd.CliOptions) err
 	if err != nil {
 		return err
 	}
-	var refs []string
-	switch {
-	case o.FullHistory && start == "":
-		return errors.New("--full-history needs --commit to start from; to go through the whole history, " +
-			"pass the first commit: --commit $(git rev-list --max-parents=0 HEAD)")
-	case o.FullHistory:
-		refs = []string{start} // goes through the commits on the host, also with a container
-	case start == "":
+	if start == "" {
+		if o.FullHistory {
+			return errors.New("--full-history needs --commit to start from; to go through the whole history, " +
+				"fetch it in full (no shallow clone) and pass its first commit: " +
+				"--commit $(git rev-list --max-parents=0 --max-count=1 HEAD)")
+		}
 		return errors.New("--diff-end needs --diff-start or --commit")
-	case commonCtx.Analyzer.IsContainer():
-		return nil // the CLI in the image checks the diff
-	default:
-		refs = []string{start, o.DiffEnd} // an empty --diff-end is the current commit
+	}
+	// the host checks the commits also for a container, which mounts the same repository
+	refs := []string{start}
+	if !o.FullHistory {
+		refs = append(refs, o.DiffEnd) // an empty --diff-end is the current commit
 	}
 	for _, ref := range refs {
 		if ref != "" && !git.RevisionExists(commonCtx.RepositoryRoot, ref, commonCtx.LogDir()) {

@@ -602,7 +602,8 @@ func TestCheckDiffRun(t *testing.T) {
 		"head commit in a shallow clone":  {native, shallow, platformcmd.CliOptions{DiffStart: second}, ""},
 		"diff-start in a full clone":      {native, full, platformcmd.CliOptions{DiffStart: first}, ""},
 		"diff-start in no git repository": {native, notRepository, platformcmd.CliOptions{DiffStart: first}, first},
-		"container checks in its image":   {container, shallow, platformcmd.CliOptions{DiffStart: first}, ""},
+		"diff-start in a container":       {container, shallow, platformcmd.CliOptions{DiffStart: first}, first},
+		"diff in a container":             {container, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: second}, ""},
 		"diff-end without a start":        {native, full, platformcmd.CliOptions{DiffEnd: second}, "--diff-end needs"},
 		"diff-end without a start in container": {
 			container, full, platformcmd.CliOptions{DiffEnd: second}, "--diff-end needs",
@@ -610,7 +611,7 @@ func TestCheckDiffRun(t *testing.T) {
 		"diff-end in a full clone":        {native, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: second}, ""},
 		"unknown diff-end":                {native, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: unknown}, unknown},
 		"diff-end in a shallow clone":     {native, shallow, platformcmd.CliOptions{DiffStart: second, DiffEnd: first}, first},
-		"diff-end checked in the image":   {container, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: unknown}, ""},
+		"unknown diff-end in a container": {container, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: unknown}, unknown},
 		"full history without a commit":   {native, full, platformcmd.CliOptions{FullHistory: true}, "--full-history needs --commit"},
 		"full history in a shallow clone": {native, shallow, platformcmd.CliOptions{FullHistory: true, Commit: first}, first},
 		"full history from a commit":      {native, full, platformcmd.CliOptions{FullHistory: true, Commit: first}, ""},
