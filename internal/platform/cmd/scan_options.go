@@ -313,7 +313,7 @@ func ComputeFlags(cmd *cobra.Command, options *CliOptions) error {
 		&options.DiffEnd,
 		"diff-end",
 		"",
-		"Commit to end a diff run on. Only files changed between --diff-start and --diff-end will be analysed.",
+		"Commit to end a diff run on, the current commit by default. Needs --diff-start or --commit. Only files changed between --diff-start and --diff-end will be analysed.",
 	)
 	flags.BoolVar(
 		&options.ReversePrAnalysis,

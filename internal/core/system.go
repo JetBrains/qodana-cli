@@ -160,10 +160,11 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 }
 
 // CheckDiffRun fails a diff or full-history run that can't run as asked before the linter is downloaded or its
-// image is pulled: git is missing, --commit and --diff-start conflict, or the start commit isn't in the repository.
-// A full analysis instead of the diff would report every problem of the project as new, and a full history would
-// analyze every commit instead of starting from the given one. A diff with a container analyzer leaves the start
-// commit to the CLI in its image, which runs this check itself; a full history goes through the commits on the host.
+// image is pulled: git is missing, --commit and --diff-start conflict, --diff-end has no start commit, or the start
+// or end commit isn't in the repository. A full analysis instead of the diff would report every problem of the
+// project as new, and a full history would analyze every commit instead of starting from the given one. A diff with
+// a container analyzer leaves the commits to the CLI in its image, which runs this check itself; a full history goes
+// through the commits on the host and ignores --diff-end.
 func CheckDiffRun(
 	analyzer product.Analyzer,
 	repositoryRoot string,
@@ -184,29 +185,38 @@ func CheckDiffRun(
 	if err != nil {
 		return err
 	}
+	if !fullHistory && startHash == "" {
+		// without a start commit the diff would silently be a full analysis of the current state
+		return errors.New("--diff-end needs the start commit of the diff: pass --diff-start or --commit too")
+	}
 	if startHash == "" || (analyzer.IsContainer() && !fullHistory) {
 		return nil
 	}
-	if !git.RevisionExists(repositoryRoot, startHash, logDir) {
-		return errors.New(missingStartCommitMessage(startHash, fullHistory))
-	}
-	return nil
-}
-
-// missingStartCommitMessage tells why a diff or full-history run can't start: its start commit isn't in the
-// repository (a shallow clone, or the project isn't a git repository) and how to fetch the full history.
-func missingStartCommitMessage(startHash string, fullHistory bool) string {
 	run := "a diff analysis"
 	if fullHistory {
 		run = "a full history analysis"
 	}
+	if !git.RevisionExists(repositoryRoot, startHash, logDir) {
+		return errors.New(missingCommitMessage(run, "from", startHash))
+	}
+	// an empty --diff-end is the current commit
+	if !fullHistory && diffEnd != "" && !git.RevisionExists(repositoryRoot, diffEnd, logDir) {
+		return errors.New(missingCommitMessage(run, "to", diffEnd))
+	}
+	return nil
+}
+
+// missingCommitMessage tells why a diff or full-history run can't run from or to a commit: it isn't in the
+// repository (a shallow clone, or the project isn't a git repository) and how to fetch the full history.
+func missingCommitMessage(run string, direction string, hash string) string {
 	return fmt.Sprintf(
-		"Cannot run %s from commit %s because it doesn't exist in the repository. "+
+		"Cannot run %s %s commit %s because it doesn't exist in the repository. "+
 			"Fetch the full git history before running Qodana: for example, set fetch-depth: 0 in actions/checkout on GitHub Actions, "+
 			"GIT_DEPTH: 0 on GitLab CI, or run git fetch --unshallow. "+
 			"If you specified --repository-root, check that it points to the git repository of the project.",
 		run,
-		startHash,
+		direction,
+		hash,
 	)
 }
 

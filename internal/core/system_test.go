@@ -587,46 +587,58 @@ func TestCheckDiffRun(t *testing.T) {
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(notRepository))
 
 	native := &product.PathNativeAnalyzer{Path: "smth"}
+	container := product.JvmLinter.DockerAnalyzer()
+	const unknown = "0123456789abcdef0123456789abcdef01234567"
+	diffFrom := func(hash string) string { return "Cannot run a diff analysis from commit " + hash }
+	diffTo := func(hash string) string { return "Cannot run a diff analysis to commit " + hash }
+	historyFrom := func(hash string) string { return "Cannot run a full history analysis from commit " + hash }
+	const noStart = "--diff-end needs the start commit of the diff"
 	tests := map[string]struct {
 		analyzer    product.Analyzer
 		root        string
 		fullHistory bool
 		commit      string
 		diffStart   string
+		diffEnd     string
 		wantError   string
 	}{
-		"no diff":                           {analyzer: native, root: notRepository},
-		"diff-start in a shallow clone":     {analyzer: native, root: shallow, diffStart: first, wantError: first},
-		"commit in a shallow clone":         {analyzer: native, root: shallow, commit: first, wantError: first},
-		"CI commit in a shallow clone":      {analyzer: native, root: shallow, commit: "CI" + first, wantError: first},
-		"head commit in a shallow clone":    {analyzer: native, root: shallow, diffStart: second},
-		"diff-start in a full clone":        {analyzer: native, root: full, diffStart: first},
-		"diff-start in no git repository":   {analyzer: native, root: notRepository, diffStart: first, wantError: first},
-		"container checks in its image":     {analyzer: product.JvmLinter.DockerAnalyzer(), root: shallow, diffStart: first},
+		"no diff":                         {analyzer: native, root: notRepository},
+		"diff-start in a shallow clone":   {analyzer: native, root: shallow, diffStart: first, wantError: diffFrom(first)},
+		"commit in a shallow clone":       {analyzer: native, root: shallow, commit: first, wantError: diffFrom(first)},
+		"CI commit in a shallow clone":    {analyzer: native, root: shallow, commit: "CI" + first, wantError: diffFrom(first)},
+		"head commit in a shallow clone":  {analyzer: native, root: shallow, diffStart: second},
+		"diff-start in a full clone":      {analyzer: native, root: full, diffStart: first},
+		"diff-start in no git repository": {analyzer: native, root: notRepository, diffStart: first, wantError: diffFrom(first)},
+		"container checks in its image":   {analyzer: container, root: shallow, diffStart: first},
+
+		"diff-end without a start":              {analyzer: native, root: full, diffEnd: second, wantError: noStart},
+		"diff-end without a start in container": {analyzer: container, root: full, diffEnd: second, wantError: noStart},
+		"diff-end in a full clone":              {analyzer: native, root: full, diffStart: first, diffEnd: second},
+		"unknown diff-end":                      {analyzer: native, root: full, diffStart: first, diffEnd: unknown, wantError: diffTo(unknown)},
+		"diff-end in a shallow clone":           {analyzer: native, root: shallow, diffStart: second, diffEnd: first, wantError: diffTo(first)},
+		"diff-end checked in the image":         {analyzer: container, root: full, diffStart: first, diffEnd: unknown},
+
 		"full history without a commit":     {analyzer: native, root: shallow, fullHistory: true},
-		"full history in a shallow clone":   {analyzer: native, root: shallow, fullHistory: true, commit: first, wantError: first},
+		"full history in a shallow clone":   {analyzer: native, root: shallow, fullHistory: true, commit: first, wantError: historyFrom(first)},
 		"full history from a commit":        {analyzer: native, root: full, fullHistory: true, commit: first},
-		"full history runs on the host":     {analyzer: product.JvmLinter.DockerAnalyzer(), root: shallow, fullHistory: true, commit: first, wantError: first},
-		"full history in no git repository": {analyzer: native, root: notRepository, fullHistory: true, commit: first, wantError: first},
+		"full history runs on the host":     {analyzer: container, root: shallow, fullHistory: true, commit: first, wantError: historyFrom(first)},
+		"full history in no git repository": {analyzer: native, root: notRepository, fullHistory: true, commit: first, wantError: historyFrom(first)},
+		"full history ignores diff-end":     {analyzer: native, root: full, fullHistory: true, commit: first, diffEnd: unknown},
+
 		"conflicting commits": {
 			analyzer: native, root: full, commit: first, diffStart: second, wantError: "conflicting CLI arguments",
 		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			err := CheckDiffRun(tt.analyzer, tt.root, tt.fullHistory, tt.commit, tt.diffStart, "", t.TempDir())
+			err := CheckDiffRun(tt.analyzer, tt.root, tt.fullHistory, tt.commit, tt.diffStart, tt.diffEnd, t.TempDir())
 			if tt.wantError == "" {
 				assert.NoError(t, err)
 				return
 			}
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.wantError)
-			if tt.wantError == first {
-				run := "a diff analysis"
-				if tt.fullHistory {
-					run = "a full history analysis"
-				}
-				assert.Contains(t, err.Error(), "Cannot run "+run+" from commit "+first)
+			if strings.HasPrefix(tt.wantError, "Cannot run") {
 				assert.Contains(t, err.Error(), "fetch-depth: 0")
 			}
 		})

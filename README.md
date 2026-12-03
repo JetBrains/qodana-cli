@@ -220,7 +220,7 @@ qodana scan [flags]
       --timeout int                            Qodana analysis time limit in milliseconds. If reached, the analysis is terminated, process exits with code timeout-exit-code. Negative – no timeout (default -1)
       --timeout-exit-code int                  See timeout option (default 1)
       --diff-start string                      Commit to start a diff run from. Only files changed between --diff-start and --diff-end will be analysed. The commit must be in the repository, so fetch the full git history (no shallow clone).
-      --diff-end string                        Commit to end a diff run on. Only files changed between --diff-start and --diff-end will be analysed.
+      --diff-end string                        Commit to end a diff run on, the current commit by default. Needs --diff-start or --commit. Only files changed between --diff-start and --diff-end will be analysed.
       --reverse[=true|false]                   Override the default run-scenario for diff runs to always use the reverse-scoped script
       --no-statistics[=true|false]             [qodana-clang/qodana-dotnet] Disable sending anonymous statistics
       --air-gapped[=true|false]                Run in a network with no access to the internet: the linter does not update the statistics schema and does not upload statistics
