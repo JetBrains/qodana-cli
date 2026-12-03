@@ -202,8 +202,8 @@ qodana scan [flags]
   -a, --analysis-id string                     Unique report identifier (GUID) to be used by Qodana Cloud
   -b, --baseline string                        Provide the path to an existing SARIF report to be used in the baseline state calculation
       --baseline-include-absent[=true|false]   Include in the output report the results from the baseline run that are absent in the current run
-      --full-history[=true|false]              Go through the full commit history and run the analysis on each commit. If combined with --commit, analysis will be started from the given commit. Could take a long time.
-      --commit string                          Commit to start a diff run from. Only files changed between this commit and --diff-end will be analysed. If combined with --full-history, full history analysis will be started from the given commit. The commit must be in the repository, so fetch the full git history (no shallow clone).
+      --full-history[=true|false]              Go through the commit history from --commit and run the analysis on each commit. Needs --commit. Could take a long time.
+      --commit string                          Commit to start a diff run from. Only files changed between this commit and --diff-end will be analysed. If combined with --full-history, the full history analysis starts from this commit. The commit must be in the repository, so fetch the full git history (no shallow clone).
       --fail-threshold string                  Set the number of problems that will serve as a quality gate. If this number is reached, the inspection run is terminated with a non-zero exit code
       --report-coverage-problems value         Report coverage problems. This option overrides coverage.reportProblems in qodana.yaml.
       --disable-sanity[=true|false]            Skip running the inspections configured by the sanity profile

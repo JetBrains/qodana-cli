@@ -32,10 +32,11 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/core/corescan"
 	"github.com/JetBrains/qodana-cli/internal/foundation/fs"
 	"github.com/JetBrains/qodana-cli/internal/platform"
+	platformcmd "github.com/JetBrains/qodana-cli/internal/platform/cmd"
+	"github.com/JetBrains/qodana-cli/internal/platform/commoncontext"
 	"github.com/JetBrains/qodana-cli/internal/platform/git"
 	"github.com/JetBrains/qodana-cli/internal/platform/msg"
 	"github.com/JetBrains/qodana-cli/internal/platform/nuget"
-	"github.com/JetBrains/qodana-cli/internal/platform/product"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
 	"github.com/JetBrains/qodana-cli/internal/platform/utils"
 	cienvironment "github.com/cucumber/ci-environment/go"
@@ -159,56 +160,47 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	}
 }
 
-// CheckDiffRun fails a diff or full-history run whose commits are missing, instead of running a full analysis.
-// For a diff in a container, the CLI in the image checks the commits.
-func CheckDiffRun(
-	analyzer product.Analyzer,
-	repositoryRoot string,
-	fullHistory bool,
-	commit string,
-	diffStart string,
-	diffEnd string,
-	logDir string,
-) error {
-	commit = corescan.NormalizeCommit(commit)
-	if !fullHistory && commit == "" && diffStart == "" && diffEnd == "" {
+// CheckDiffRun fails a diff or full-history run whose commits aren't in the repository, instead of running a full analysis.
+func CheckDiffRun(commonCtx commoncontext.Context, o platformcmd.CliOptions) error {
+	commit := corescan.NormalizeCommit(o.Commit)
+	if !o.FullHistory && commit == "" && o.DiffStart == "" && o.DiffEnd == "" {
 		return nil
 	}
 	if !utils.IsInstalled("git") {
 		return errors.New("Cannot use git related functionality without a git executable")
 	}
-	startHash, err := corescan.StartHash(commit, diffStart)
+	start, err := corescan.StartHash(commit, o.DiffStart)
 	if err != nil {
 		return err
 	}
-	if !fullHistory && startHash == "" {
-		return errors.New("--diff-end needs the start commit of the diff: pass --diff-start or --commit too")
+	var refs []string
+	switch {
+	case o.FullHistory && start == "":
+		return errors.New("--full-history needs --commit to start from")
+	case o.FullHistory:
+		refs = []string{start} // goes through the commits on the host, also with a container
+	case start == "":
+		return errors.New("--diff-end needs --diff-start or --commit")
+	case commonCtx.Analyzer.IsContainer():
+		return nil // the CLI in the image checks the diff
+	default:
+		refs = []string{start, o.DiffEnd} // an empty --diff-end is the current commit
 	}
-	if startHash == "" || (analyzer.IsContainer() && !fullHistory) {
-		return nil
-	}
-	run := "a diff analysis"
-	if fullHistory {
-		run = "a full history analysis"
-	}
-	if !git.RevisionExists(repositoryRoot, startHash, logDir) {
-		return errors.New(missingCommitMessage(run, "from", startHash))
-	}
-	if !fullHistory && diffEnd != "" && !git.RevisionExists(repositoryRoot, diffEnd, logDir) {
-		return errors.New(missingCommitMessage(run, "to", diffEnd))
+	for _, ref := range refs {
+		if ref != "" && !git.RevisionExists(commonCtx.RepositoryRoot, ref, commonCtx.LogDir()) {
+			return errors.New(missingCommitMessage(ref))
+		}
 	}
 	return nil
 }
 
 // missingCommitMessage says that a commit isn't in the repository and how to fetch it.
-func missingCommitMessage(run string, direction string, hash string) string {
+func missingCommitMessage(hash string) string {
 	return fmt.Sprintf(
-		"Cannot run %s %s commit %s because it doesn't exist in the repository. "+
+		"Commit %s isn't in the repository. "+
 			"Fetch the full git history before running Qodana: for example, set fetch-depth: 0 in actions/checkout on GitHub Actions, "+
 			"GIT_DEPTH: 0 on GitLab CI, or run git fetch --unshallow. "+
 			"If you specified --repository-root, check that it points to the git repository of the project.",
-		run,
-		direction,
 		hash,
 	)
 }
