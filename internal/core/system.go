@@ -167,7 +167,7 @@ func CheckDiffRun(commonCtx commoncontext.Context, o platformcmd.CliOptions) err
 		return nil
 	}
 	if !utils.IsInstalled("git") {
-		return errors.New("Cannot use git related functionality without a git executable")
+		return errors.New("cannot use git related functionality without a git executable")
 	}
 	start, err := corescan.StartHash(commit, o.DiffStart)
 	if err != nil {
