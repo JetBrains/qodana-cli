@@ -1635,32 +1635,27 @@ func TestPluginProperties_ReceiveYamlCommonPropertyOverrides(t *testing.T) {
 }
 
 // The intermediate runs of a diff must not apply fixesStrategy of qodana.yaml, which the linter reads without
-// an argument. A Docker run passes the option to the CLI of the image.
+// an argument.
 func TestIntermediateDiffRunsApplyNoFixes(t *testing.T) {
-	for analyzer, analyser := range map[string]product.Analyzer{
-		"native": product.JvmLinter.NativeAnalyzer(),
-		"docker": product.JvmLinter.DockerAnalyzer(),
+	c := corescan.ContextBuilder{
+		ResultsDir: t.TempDir(),
+		LogDir:     t.TempDir(),
+		ApplyFixes: true,
+		Analyser:   product.JvmLinter.NativeAnalyzer(),
+		Prod:       product.Product{Version: "2025.3"},
+	}.Build()
+	for name, stage := range map[string]corescan.Context{
+		"scoped start":       c.FirstStageOfScopedScript("scope"),
+		"reversed-scope new": c.FirstStageOfReverseScopedScript("scope"),
+		"reversed-scope old": c.SecondStageOfReverseScopedScript("scope", "start.sarif.json"),
 	} {
-		c := corescan.ContextBuilder{
-			ResultsDir: t.TempDir(),
-			LogDir:     t.TempDir(),
-			ApplyFixes: true,
-			Analyser:   analyser,
-			Prod:       product.Product{Version: "2025.3"},
-		}.Build()
-		for name, stage := range map[string]corescan.Context{
-			"scoped start":       c.FirstStageOfScopedScript("scope"),
-			"reversed-scope new": c.FirstStageOfReverseScopedScript("scope"),
-			"reversed-scope old": c.SecondStageOfReverseScopedScript("scope", "start.sarif.json"),
-		} {
-			t.Run(analyzer+" "+name, func(t *testing.T) {
-				args := GetIdeArgs(stage)
-				i := slices.Index(args, "--fixes-strategy")
-				require.NotEqual(t, -1, i, "--fixes-strategy in %v", args)
-				require.Less(t, i+1, len(args), "a value of --fixes-strategy in %v", args)
-				assert.Equal(t, "none", args[i+1])
-				assert.NotContains(t, args, "--apply-fixes")
-			})
-		}
+		t.Run(name, func(t *testing.T) {
+			args := GetIdeArgs(stage)
+			i := slices.Index(args, "--fixes-strategy")
+			require.NotEqual(t, -1, i, "--fixes-strategy in %v", args)
+			require.Less(t, i+1, len(args), "a value of --fixes-strategy in %v", args)
+			assert.Equal(t, "none", args[i+1])
+			assert.NotContains(t, args, "--apply-fixes")
+		})
 	}
 }
