@@ -176,7 +176,8 @@ func CheckDiffRun(commonCtx commoncontext.Context, o platformcmd.CliOptions) err
 	var refs []string
 	switch {
 	case o.FullHistory && start == "":
-		return errors.New("--full-history needs --commit to start from")
+		return errors.New("--full-history needs --commit to start from; to go through the whole history, " +
+			"pass the first commit: --commit $(git rev-list --max-parents=0 HEAD)")
 	case o.FullHistory:
 		refs = []string{start} // goes through the commits on the host, also with a container
 	case start == "":
