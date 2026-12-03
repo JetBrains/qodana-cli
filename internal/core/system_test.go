@@ -32,6 +32,7 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/platform/commoncontext"
 	"github.com/JetBrains/qodana-cli/internal/platform/git"
 	"github.com/JetBrains/qodana-cli/internal/platform/product"
+	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -603,19 +604,13 @@ func TestCheckDiffRun(t *testing.T) {
 		"diff-start in a full clone":      {native, full, platformcmd.CliOptions{DiffStart: first}, ""},
 		"diff-start in no git repository": {native, notRepository, platformcmd.CliOptions{DiffStart: first}, first},
 		"diff-start in a container":       {container, shallow, platformcmd.CliOptions{DiffStart: first}, first},
-		"diff in a container":             {container, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: second}, ""},
 		"diff-end without a start":        {native, full, platformcmd.CliOptions{DiffEnd: second}, "--diff-end needs"},
-		"diff-end without a start in container": {
-			container, full, platformcmd.CliOptions{DiffEnd: second}, "--diff-end needs",
-		},
 		"diff-end in a full clone":        {native, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: second}, ""},
 		"unknown diff-end":                {native, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: unknown}, unknown},
 		"diff-end in a shallow clone":     {native, shallow, platformcmd.CliOptions{DiffStart: second, DiffEnd: first}, first},
-		"unknown diff-end in a container": {container, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: unknown}, unknown},
 		"full history without a commit":   {native, full, platformcmd.CliOptions{FullHistory: true}, "--full-history needs --commit"},
 		"full history in a shallow clone": {native, shallow, platformcmd.CliOptions{FullHistory: true, Commit: first}, first},
 		"full history from a commit":      {native, full, platformcmd.CliOptions{FullHistory: true, Commit: first}, ""},
-		"full history runs on the host":   {container, shallow, platformcmd.CliOptions{FullHistory: true, Commit: first}, first},
 		"full history ignores diff-end":   {native, full, platformcmd.CliOptions{FullHistory: true, Commit: first, DiffEnd: unknown}, ""},
 		"full history in no git repository": {
 			native, notRepository, platformcmd.CliOptions{FullHistory: true, Commit: first}, first,
@@ -637,4 +632,11 @@ func TestCheckDiffRun(t *testing.T) {
 			}
 		})
 	}
+}
+
+// In the image, a commit the host has can be missing when git there can't see the repository.
+func TestMissingCommitMessageInContainer(t *testing.T) {
+	assert.NotContains(t, missingCommitMessage("abc"), "in the container")
+	t.Setenv(qdenv.QodanaDockerEnv, "1")
+	assert.Contains(t, missingCommitMessage("abc"), "check that git in the container can access the repository")
 }

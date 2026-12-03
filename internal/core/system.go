@@ -196,13 +196,19 @@ func CheckDiffRun(commonCtx commoncontext.Context, o platformcmd.CliOptions) err
 
 // missingCommitMessage says that a commit isn't in the repository and how to fetch it.
 func missingCommitMessage(hash string) string {
-	return fmt.Sprintf(
+	message := fmt.Sprintf(
 		"Commit %s isn't in the repository. "+
 			"Fetch the full git history before running Qodana: for example, set fetch-depth: 0 in actions/checkout on GitHub Actions, "+
 			"GIT_DEPTH: 0 on GitLab CI, or run git fetch --unshallow. "+
 			"If you specified --repository-root, check that it points to the git repository of the project.",
 		hash,
 	)
+	if qdenv.IsContainer() {
+		// a CLI on the host has already checked the commit: then git here doesn't see the repository
+		message += " If the host has the full history, check that git in the container can access the repository: " +
+			"a git worktree, for example, points to a path the container doesn't mount."
+	}
+	return message
 }
 
 func runWithFullHistory(ctx context.Context, c corescan.Context, startHash string) int {
