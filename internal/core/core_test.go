@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -47,6 +48,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDockerCliArgs(t *testing.T) {
@@ -1633,24 +1635,32 @@ func TestPluginProperties_ReceiveYamlCommonPropertyOverrides(t *testing.T) {
 }
 
 // The intermediate runs of a diff must not apply fixesStrategy of qodana.yaml, which the linter reads without
-// an argument.
+// an argument. A Docker run passes the option to the CLI of the image.
 func TestIntermediateDiffRunsApplyNoFixes(t *testing.T) {
-	c := corescan.ContextBuilder{
-		ResultsDir: t.TempDir(),
-		LogDir:     t.TempDir(),
-		ApplyFixes: true,
-		Analyser:   product.JvmLinter.NativeAnalyzer(),
-		Prod:       product.Product{Version: "2025.3"},
-	}.Build()
-	for name, stage := range map[string]corescan.Context{
-		"scoped start":       c.FirstStageOfScopedScript("scope"),
-		"reversed-scope new": c.FirstStageOfReverseScopedScript("scope"),
-		"reversed-scope old": c.SecondStageOfReverseScopedScript("scope", "start.sarif.json"),
+	for analyzer, analyser := range map[string]product.Analyzer{
+		"native": product.JvmLinter.NativeAnalyzer(),
+		"docker": product.JvmLinter.DockerAnalyzer(),
 	} {
-		t.Run(name, func(t *testing.T) {
-			args := GetIdeArgs(stage)
-			assert.Subset(t, args, []string{"--fixes-strategy", "none"})
-			assert.NotContains(t, args, "--apply-fixes")
-		})
+		c := corescan.ContextBuilder{
+			ResultsDir: t.TempDir(),
+			LogDir:     t.TempDir(),
+			ApplyFixes: true,
+			Analyser:   analyser,
+			Prod:       product.Product{Version: "2025.3"},
+		}.Build()
+		for name, stage := range map[string]corescan.Context{
+			"scoped start":       c.FirstStageOfScopedScript("scope"),
+			"reversed-scope new": c.FirstStageOfReverseScopedScript("scope"),
+			"reversed-scope old": c.SecondStageOfReverseScopedScript("scope", "start.sarif.json"),
+		} {
+			t.Run(analyzer+" "+name, func(t *testing.T) {
+				args := GetIdeArgs(stage)
+				i := slices.Index(args, "--fixes-strategy")
+				require.NotEqual(t, -1, i, "--fixes-strategy in %v", args)
+				require.Less(t, i+1, len(args), "a value of --fixes-strategy in %v", args)
+				assert.Equal(t, "none", args[i+1])
+				assert.NotContains(t, args, "--apply-fixes")
+			})
+		}
 	}
 }
