@@ -568,8 +568,6 @@ func TestGetLatestVersion(t *testing.T) {
 	assert.Equal(t, "2025.1.5", version)
 }
 
-// A diff run whose start commit isn't in the repository fails before the linter is prepared
-// instead of analyzing the whole project.
 func TestCheckDiffRun(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
@@ -582,7 +580,7 @@ func TestCheckDiffRun(t *testing.T) {
 	shallow := origin.CloneShallow().Dir() // has only the second commit
 	full := origin.Clone().Dir()
 
-	// a temp dir inside some repository would otherwise be part of it
+	// keep git from finding a repository above the temp dir
 	notRepository := t.TempDir()
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(notRepository))
 

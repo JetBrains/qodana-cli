@@ -343,12 +343,12 @@ func (c Context) StartHash() (string, error) {
 	return StartHash(c.Commit(), c.DiffStart())
 }
 
-// NormalizeCommit returns the commit of --commit without the CI prefix that some CI integrations add to it.
+// NormalizeCommit drops the CI prefix some CI integrations add to --commit.
 func NormalizeCommit(commit string) string {
 	return strings.TrimPrefix(commit, "CI")
 }
 
-// StartHash returns the start commit of a diff run from the normalized --commit and --diff-start, empty without a diff.
+// StartHash returns the start commit of a diff, empty without one.
 func StartHash(commit string, diffStart string) (string, error) {
 	switch {
 	case commit == diffStart:

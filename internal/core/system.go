@@ -128,7 +128,7 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	log.Debug("Running analysis with options")
 	platform.LogContext(&c)
 
-	// CheckDiffRun has checked git and the start commit of a diff before the linter was prepared
+	// the commits are checked by CheckDiffRun
 	startHash, err := c.StartHash()
 	if err != nil {
 		log.Fatal(err)
@@ -159,12 +159,8 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	}
 }
 
-// CheckDiffRun fails a diff or full-history run that can't run as asked before the linter is downloaded or its
-// image is pulled: git is missing, --commit and --diff-start conflict, --diff-end has no start commit, or the start
-// or end commit isn't in the repository. A full analysis instead of the diff would report every problem of the
-// project as new, and a full history would analyze every commit instead of starting from the given one. A diff with
-// a container analyzer leaves the commits to the CLI in its image, which runs this check itself; a full history goes
-// through the commits on the host and ignores --diff-end.
+// CheckDiffRun fails a diff or full-history run whose commits are missing, instead of running a full analysis.
+// For a diff in a container, the CLI in the image checks the commits.
 func CheckDiffRun(
 	analyzer product.Analyzer,
 	repositoryRoot string,
@@ -186,7 +182,6 @@ func CheckDiffRun(
 		return err
 	}
 	if !fullHistory && startHash == "" {
-		// without a start commit the diff would silently be a full analysis of the current state
 		return errors.New("--diff-end needs the start commit of the diff: pass --diff-start or --commit too")
 	}
 	if startHash == "" || (analyzer.IsContainer() && !fullHistory) {
@@ -199,15 +194,13 @@ func CheckDiffRun(
 	if !git.RevisionExists(repositoryRoot, startHash, logDir) {
 		return errors.New(missingCommitMessage(run, "from", startHash))
 	}
-	// an empty --diff-end is the current commit
 	if !fullHistory && diffEnd != "" && !git.RevisionExists(repositoryRoot, diffEnd, logDir) {
 		return errors.New(missingCommitMessage(run, "to", diffEnd))
 	}
 	return nil
 }
 
-// missingCommitMessage tells why a diff or full-history run can't run from or to a commit: it isn't in the
-// repository (a shallow clone, or the project isn't a git repository) and how to fetch the full history.
+// missingCommitMessage says that a commit isn't in the repository and how to fetch it.
 func missingCommitMessage(run string, direction string, hash string) string {
 	return fmt.Sprintf(
 		"Cannot run %s %s commit %s because it doesn't exist in the repository. "+
