@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -47,6 +48,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDockerCliArgs(t *testing.T) {
@@ -399,6 +401,48 @@ func TestCliArgs(t *testing.T) {
 				CacheDir:       cacheDir,
 				ResultsDir:     resultsDir,
 				FixesStrategy:  "cleanup",
+				Analyser:       product.JvmLinter.NativeAnalyzer(),
+			},
+			res: []string{
+				filepath.FromSlash("/opt/idea/bin/idea.sh"),
+				"inspect",
+				"qodana",
+				"--cleanup",
+				projectDir,
+				resultsDir,
+			},
+		},
+		{
+			name:         "--fixes-strategy=none overrides qodana.yaml for new versions",
+			majorVersion: "2023.3",
+			cb: corescan.ContextBuilder{
+				ProjectDir:     projectDir,
+				RepositoryRoot: projectDir,
+				CacheDir:       cacheDir,
+				ResultsDir:     resultsDir,
+				FixesStrategy:  "none",
+				Analyser:       product.JvmLinter.NativeAnalyzer(),
+			},
+			res: []string{
+				filepath.FromSlash("/opt/idea/bin/idea.sh"),
+				"inspect",
+				"qodana",
+				"--fixes-strategy",
+				"none",
+				projectDir,
+				resultsDir,
+			},
+		},
+		{
+			name:         "--cleanup wins over --fixes-strategy=none",
+			majorVersion: "2023.3",
+			cb: corescan.ContextBuilder{
+				ProjectDir:     projectDir,
+				RepositoryRoot: projectDir,
+				CacheDir:       cacheDir,
+				ResultsDir:     resultsDir,
+				Cleanup:        true,
+				FixesStrategy:  "none",
 				Analyser:       product.JvmLinter.NativeAnalyzer(),
 			},
 			res: []string{
@@ -1605,4 +1649,30 @@ func TestFullHistoryIterationIsNotADiff(t *testing.T) {
 	args := GetIdeArgs(c.WithVcsEnvForFullHistoryAnalysisIteration("https://example.com/repo.git", "main", "abc"))
 	assert.NotContains(t, args, "--diff-start")
 	assert.NotContains(t, args, "--diff-end")
+}
+
+// The intermediate runs of a diff must not apply fixesStrategy of qodana.yaml, which the linter reads without
+// an argument.
+func TestIntermediateDiffRunsApplyNoFixes(t *testing.T) {
+	c := corescan.ContextBuilder{
+		ResultsDir: t.TempDir(),
+		LogDir:     t.TempDir(),
+		ApplyFixes: true,
+		Analyser:   product.JvmLinter.NativeAnalyzer(),
+		Prod:       product.Product{Version: "2025.3"},
+	}.Build()
+	for name, stage := range map[string]corescan.Context{
+		"scoped start":       c.FirstStageOfScopedScript("scope"),
+		"reversed-scope new": c.FirstStageOfReverseScopedScript("scope"),
+		"reversed-scope old": c.SecondStageOfReverseScopedScript("scope", "start.sarif.json"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := GetIdeArgs(stage)
+			i := slices.Index(args, "--fixes-strategy")
+			require.NotEqual(t, -1, i, "--fixes-strategy in %v", args)
+			require.Less(t, i+1, len(args), "a value of --fixes-strategy in %v", args)
+			assert.Equal(t, "none", args[i+1])
+			assert.NotContains(t, args, "--apply-fixes")
+		})
+	}
 }
