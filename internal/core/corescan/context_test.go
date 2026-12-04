@@ -532,3 +532,24 @@ func TestProjectDirPathRelativeToRepositoryRoot_Symlink(t *testing.T) {
 	rel := ctx.ProjectDirPathRelativeToRepositoryRoot()
 	assert.Equal(t, "sub", rel)
 }
+
+func TestContext_FixesOption(t *testing.T) {
+	for name, tc := range map[string]struct {
+		builder ContextBuilder
+		fixes   string
+	}{
+		"none":                          {ContextBuilder{}, ""},
+		"apply-fixes":                   {ContextBuilder{ApplyFixes: true}, FixesApply},
+		"cleanup":                       {ContextBuilder{Cleanup: true}, FixesCleanup},
+		"deprecated option":             {ContextBuilder{FixesStrategy: "CLEANUP"}, FixesCleanup},
+		"deprecated none":               {ContextBuilder{FixesStrategy: "none"}, FixesNone},
+		"option over deprecated":        {ContextBuilder{Cleanup: true, FixesStrategy: "none"}, FixesCleanup},
+		"deprecated apply over cleanup": {ContextBuilder{Cleanup: true, FixesStrategy: "apply"}, FixesApply},
+		// the linter reads qodana.yaml
+		"unknown value": {ContextBuilder{FixesStrategy: "aply"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.fixes, tc.builder.Build().FixesOption())
+		})
+	}
+}

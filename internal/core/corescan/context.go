@@ -187,21 +187,43 @@ func (c Context) FullHistory() bool                  { return c.fullHistory }
 func (c Context) ApplyFixes() bool                   { return c.applyFixes }
 func (c Context) Cleanup() bool                      { return c.cleanup }
 func (c Context) FixesStrategy() string              { return c.fixesStrategy }
-func (c Context) NoStatistics() bool                 { return c.noStatistics }
-func (c Context) AirGapped() bool                    { return c.airGapped }
-func (c Context) CdnetSolution() string              { return c.cdnetSolution }
-func (c Context) CdnetProject() string               { return c.cdnetProject }
-func (c Context) CdnetConfiguration() string         { return c.cdnetConfiguration }
-func (c Context) CdnetPlatform() string              { return c.cdnetPlatform }
-func (c Context) CdnetNoBuild() bool                 { return c.cdnetNoBuild }
-func (c Context) ClangCompileCommands() string       { return c.clangCompileCommands }
-func (c Context) ClangArgs() string                  { return c.clangArgs }
-func (c Context) AnalysisTimeoutMs() int             { return c.analysisTimeoutMs }
-func (c Context) AnalysisTimeoutExitCode() int       { return c.analysisTimeoutExitCode }
-func (c Context) JvmDebugPort() int                  { return c.jvmDebugPort }
-func (c Context) Env() []string                      { return arrayCopy(c._env) }
-func (c Context) Property() []string                 { return arrayCopy(c._property) }
-func (c Context) Volumes() []string                  { return arrayCopy(c._volumes) }
+
+// The fixes the linter applies, as fixesStrategy of qodana.yaml names them.
+const (
+	FixesNone    = "none"
+	FixesApply   = "apply"
+	FixesCleanup = "cleanup"
+)
+
+// FixesOption returns the fixes the options ask the linter for: apply, cleanup, none, or an empty string when the
+// linter reads fixesStrategy of qodana.yaml. --apply-fixes wins over --cleanup, both over the deprecated
+// --fixes-strategy, an unknown value of which is not passed.
+func (c Context) FixesOption() string {
+	switch strategy := strings.ToLower(c.fixesStrategy); {
+	case c.applyFixes || strategy == FixesApply:
+		return FixesApply
+	case c.cleanup || strategy == FixesCleanup:
+		return FixesCleanup
+	case strategy == FixesNone:
+		return FixesNone
+	}
+	return ""
+}
+func (c Context) NoStatistics() bool           { return c.noStatistics }
+func (c Context) AirGapped() bool              { return c.airGapped }
+func (c Context) CdnetSolution() string        { return c.cdnetSolution }
+func (c Context) CdnetProject() string         { return c.cdnetProject }
+func (c Context) CdnetConfiguration() string   { return c.cdnetConfiguration }
+func (c Context) CdnetPlatform() string        { return c.cdnetPlatform }
+func (c Context) CdnetNoBuild() bool           { return c.cdnetNoBuild }
+func (c Context) ClangCompileCommands() string { return c.clangCompileCommands }
+func (c Context) ClangArgs() string            { return c.clangArgs }
+func (c Context) AnalysisTimeoutMs() int       { return c.analysisTimeoutMs }
+func (c Context) AnalysisTimeoutExitCode() int { return c.analysisTimeoutExitCode }
+func (c Context) JvmDebugPort() int            { return c.jvmDebugPort }
+func (c Context) Env() []string                { return arrayCopy(c._env) }
+func (c Context) Property() []string           { return arrayCopy(c._property) }
+func (c Context) Volumes() []string            { return arrayCopy(c._volumes) }
 
 type ContextBuilder struct {
 	Analyser                  product.Analyzer
