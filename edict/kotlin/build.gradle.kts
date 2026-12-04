@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
@@ -19,11 +21,11 @@ allprojects {
 dependencies {
     implementation("org.jetbrains.qodana:publisher:3.1.14")
     implementation("org.jetbrains.qodana:qodana-cloud-kotlin-client:0.2.17")
-    implementation("com.jetbrains.qodana:qodana-sarif:1.0.57")
+    implementation("com.jetbrains.qodana:qodana-sarif:1.0.59")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.tomlj:tomlj:2.2.0")
     implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
-    runtimeOnly("ch.qos.logback:logback-classic:1.6.7")
+    runtimeOnly("ch.qos.logback:logback-classic:1.6.8")
     implementation("org.yaml:snakeyaml:2.7")
     implementation("org.eclipse.jgit:org.eclipse.jgit:7.8.1.202611041320-r")
     testImplementation(kotlin("test-junit5"))
@@ -63,6 +65,25 @@ val bundledJar by tasks.registering(Jar::class) {
     )
 }
 
+val qodanaCliRoot = layout.projectDirectory.dir("../..")
+val qodanaCli = qodanaCliRoot.file(if (System.getProperty("os.name").startsWith("Windows")) "qodana.exe" else "qodana")
+
+val prepareQodanaCli by tasks.registering(Exec::class) {
+    dependsOn(bundledJar)
+    workingDir(qodanaCliRoot.asFile)
+    commandLine("go", "generate", "./internal/tooling/...")
+    // Reuse this build's JAR instead of starting another Gradle build in the same checkout.
+    environment("QODANA_EDICT_BUNDLED_JAR", bundledJar.get().archiveFile.get().asFile.absolutePath)
+}
+
+val assembleQodanaCli by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Assemble the parent Qodana CLI for Edict live tests"
+    dependsOn(prepareQodanaCli)
+    workingDir(qodanaCliRoot.asFile)
+    commandLine("go", "build", "-o", qodanaCli.asFile.absolutePath, "./cli")
+}
+
 val managedSkills = layout.projectDirectory.dir("src/main/resources/skills")
 val skillIndex = layout.buildDirectory.file("generated/skill-index/index.txt")
 val generateSkillIndex by tasks.registering {
@@ -94,6 +115,25 @@ tasks.test {
     environment("CODEX_BIN", layout.projectDirectory.file("src/test/fake-codex/codex").asFile.absolutePath)
     environment("EDICT_REAL_CODEX", System.getenv("CODEX_BIN") ?: "codex")
     if (!excludeIntegrationTests) {
+        dependsOn(assembleQodanaCli)
+        systemProperty("edict.qodanaCli", qodanaCli.asFile.absolutePath)
+        val linterFeed = providers.environmentVariable("QD_PRODUCT_INTERNAL_FEED")
+            .getOrElse("https://packages.jetbrains.team/files/p/sa/qdist")
+        environment("QD_PRODUCT_INTERNAL_FEED", linterFeed)
+        val linterVersion = providers.gradleProperty("qodanaLinterVersion")
+            .orElse(providers.environmentVariable("QD_PRODUCT_INTERNAL_VERSION"))
+            .getOrElse("2027.1")
+        environment("QD_PRODUCT_INTERNAL_VERSION", linterVersion)
+        val localPropertiesFile = layout.projectDirectory.file("local.properties").asFile
+        doFirst {
+            val authVariable = "QD_PRODUCT_INTERNAL_AUTH"
+            if (System.getenv(authVariable).isNullOrBlank() && localPropertiesFile.isFile) {
+                val properties = Properties().apply { localPropertiesFile.inputStream().use(::load) }
+                properties.getProperty(authVariable)?.trim()?.takeIf(String::isNotEmpty)?.let {
+                    (this as Test).environment(authVariable, it)
+                }
+            }
+        }
         // Clone/runtime/provider state is external to Gradle's input snapshot.
         outputs.upToDateWhen { false }
         testLogging { showStandardStreams = true }

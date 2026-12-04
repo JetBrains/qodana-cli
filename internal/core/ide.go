@@ -109,10 +109,9 @@ func PrepareIdeRunCommand(c corescan.Context) []string {
 	return getIdeRunCommand(c)
 }
 
-// PrepareNativeServiceRunCommand writes the minimal IDE VM options required by
-// a long-running native service and returns the command used to start it.
+// PrepareNativeServiceRunCommand writes the VM options and returns the command for a long-running native service.
 func PrepareNativeServiceRunCommand(c corescan.Context) []string {
-	writeNativeServiceProperties(c)
+	writeVmOptions(c, GetNativeServiceProperties(c))
 	return getIdeRunCommand(c)
 }
 

@@ -227,13 +227,13 @@ func ComputeFlags(cmd *cobra.Command, options *CliOptions) error {
 		&options.FullHistory,
 		"full-history",
 		false,
-		"Go through the full commit history and run the analysis on each commit. If combined with --commit, analysis will be started from the given commit. Could take a long time.",
+		"Go through the commit history from --commit and run the analysis on each commit. Needs --commit. Could take a long time.",
 	)
 	flags.StringVar(
 		&options.Commit,
 		"commit",
 		"",
-		"Commit to start a diff run from. Only files changed between this commit and --diff-end will be analysed. If combined with --full-history, full history analysis will be started from the given commit.",
+		"Commit to start a diff run from. Only files changed between this commit and --diff-end will be analysed. If combined with --full-history, the full history analysis starts from this commit. The commit must be in the repository, so fetch the full git history (no shallow clone).",
 	)
 	flags.StringVar(
 		&options.FailThreshold,
@@ -312,13 +312,13 @@ func ComputeFlags(cmd *cobra.Command, options *CliOptions) error {
 		&options.DiffStart,
 		"diff-start",
 		"",
-		"Commit to start a diff run from. Only files changed between --diff-start and --diff-end will be analysed.",
+		"Commit to start a diff run from. Only files changed between --diff-start and --diff-end will be analysed. The commit must be in the repository, so fetch the full git history (no shallow clone).",
 	)
 	flags.StringVar(
 		&options.DiffEnd,
 		"diff-end",
 		"",
-		"Commit to end a diff run on. Only files changed between --diff-start and --diff-end will be analysed.",
+		"Commit to end a diff run on, the current commit by default. Needs --diff-start or --commit. Only files changed between --diff-start and --diff-end will be analysed.",
 	)
 	flags.BoolVar(
 		&options.ReversePrAnalysis,

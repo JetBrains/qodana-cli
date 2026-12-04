@@ -172,6 +172,14 @@
       "automerge": true
     },
     {
+      "description": "The CI test matrix runs on exactly these container-engine versions, so a green build proves the bump.",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": [".github/workflows/ci.yml"],
+      "matchDepNames": ["docker", "mgoltzsche/podman-static"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
       "matchManagers": ["dockerfile"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "Docker images"
