@@ -1589,3 +1589,20 @@ func TestPluginProperties_ReceiveYamlCommonPropertyOverrides(t *testing.T) {
 	assert.Contains(t, pluginProperties, expected)
 	assert.Contains(t, scanProperties, expected)
 }
+
+// Every revision of a full history in a container is a full analysis, not a diff from the start commit.
+func TestFullHistoryIterationIsNotADiff(t *testing.T) {
+	c := corescan.ContextBuilder{
+		Analyser:    product.JvmLinter.DockerAnalyzer(),
+		ResultsDir:  t.TempDir(),
+		FullHistory: true,
+		Commit:      "0123456789abcdef0123456789abcdef01234567",
+		DiffEnd:     "fedcba9876543210fedcba9876543210fedcba98",
+		Script:      "default",
+	}.Build()
+	assert.Contains(t, GetIdeArgs(c), "--diff-start", "without the iteration the container gets a diff")
+
+	args := GetIdeArgs(c.WithVcsEnvForFullHistoryAnalysisIteration("https://example.com/repo.git", "main", "abc"))
+	assert.NotContains(t, args, "--diff-start")
+	assert.NotContains(t, args, "--diff-end")
+}
