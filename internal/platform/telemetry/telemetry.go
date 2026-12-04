@@ -71,15 +71,16 @@ var (
 	projectId  string
 	orgId      string
 	analysisId string
-	scenario   string
 	startedAt  time.Time
 	analyzing  bool
-	// analysisMode, analysisStart and analysisDone are of the analysis StartAnalysis opened, analysisReason is how it
-	// ended: a linter container hands it over, apart from the reason of its command
+	// analysisMode and analysisDone are of the analysis StartAnalysis opened, analysisReason is how it ended: a linter
+	// container hands it over, apart from the reason of its command
 	analysisMode   string
-	analysisStart  time.Time
 	analysisDone   bool
 	analysisReason string
+	// fixesStrategy is the fixes_strategy of analysis.started, which a linter container hands over: only it reads
+	// the configuration
+	fixesStrategy string
 	// collectionStarted tells that Start began collecting, which Finish keeps, unlike enabled
 	collectionStarted bool
 	// stage is the last funnel step the run reached, failedStage the step a container run failed at
@@ -90,11 +91,25 @@ var (
 	// linter resolves its cloud baseline itself
 	baselineKnown bool
 	hasBaseline   bool
-	// linter and setup make linter.ready, which a Docker run knows before the pull and a native one after the download
+	// linter and setup make linter.setup_succeeded, which a Docker run knows before the pull and a native one after
+	// the download
 	linter map[string]any
 	setup  map[string]any
-	// linterMode is native, docker or third_party, of the analysis events
+	// linterMode is the mode of the analysis events: native, docker_spawned or docker_host
 	linterMode string
+	// incrementalStep is the step of an incremental analysis StartIncrementalStep began, changedFiles the bucket of
+	// its changed files
+	incrementalStep string
+	changedFiles    string
+	// linterTime is the time the linter runs, summed over its finished runs, firstLinterRun the start of the first
+	// one, linterRunning the start of the run which goes on, like when the run is interrupted. The linter of a Docker
+	// run runs in the container, which hands them over: linterTimeMissing tells that a container didn't, being of an
+	// older release or killed, containerRunning that one goes on
+	linterTime        time.Duration
+	firstLinterRun    time.Time
+	linterRunning     time.Time
+	linterTimeMissing bool
+	containerRunning  bool
 	// knownReason is the precise reason of a failure, which its exit code does not tell
 	knownReason string
 	events      []event
@@ -256,8 +271,8 @@ func SetAnalysisId(id string) {
 }
 
 // LinterReady records the linter the analysis runs with: mode is native, docker, or third_party for qodana-clang
-// and qodana-cdnet. linter.ready is recorded once the linter is on the machine too, see LinterPrepared: a native
-// linter is downloaded before, a Docker image is pulled after.
+// and qodana-cdnet. linter.setup_succeeded is recorded once the linter is on the machine too, see LinterPrepared: a
+// native linter is downloaded before, a Docker image is pulled after.
 func LinterReady(code string, version string, paid bool, eap bool, mode string) {
 	// eap tells an EAP build
 	version, _, _ = strings.Cut(version, "-")
@@ -266,17 +281,19 @@ func LinterReady(code string, version string, paid bool, eap bool, mode string) 
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	linter, linterMode = map[string]any{"linter": code, "version": version, "paid": paid, "eap": eap}, mode
+	linter, linterMode = map[string]any{"linter": code, "version": version, "paid": paid, "eap": eap}, modeNative
 	switch {
+	case mode == "docker":
+		linterMode = modeDockerSpawned
 	case mode == "third_party":
 		setup = map[string]any{"setup": SetupThirdParty, "download_ms": 0}
-	case mode == "native" && setup == nil:
+	case setup == nil:
 		// a linter image, or a native linter given with its path
 		setup = map[string]any{"setup": SetupNativePreinstalled, "download_ms": 0}
 	}
 	// a Qodana image the user runs, like in a CI template: a container this CLI starts hands its events over instead
-	if mode == "native" && qdenv.IsContainer() {
-		linterMode = "container"
+	if mode != "docker" && qdenv.IsContainer() {
+		linterMode = modeDockerHost
 	}
 	recordLinterReady()
 }
@@ -289,7 +306,7 @@ func LinterPrepared(how string, duration time.Duration) {
 	recordLinterReady()
 }
 
-// recordLinterReady records linter.ready once the linter and its setup are known. Must be called under mu.
+// recordLinterReady records linter.setup_succeeded once the linter and its setup are known. Must be called under mu.
 func recordLinterReady() {
 	if linter == nil || setup == nil {
 		return
@@ -297,7 +314,7 @@ func recordLinterReady() {
 	data := maps.Clone(linter)
 	maps.Copy(data, setup)
 	// a full-history run pulls the image for each commit
-	recordOnce(groupRun, linterReady, data)
+	recordOnce(groupRun, linterSetupSucceeded, data)
 }
 
 // LinterFailed records that the native linter can't be installed, see linterReasons, and the reason the run fails
@@ -309,10 +326,22 @@ func LinterFailed(code string, reason string, httpStatus int, eap bool) {
 	if httpStatus != 0 {
 		data["http_status"] = httpStatus
 	}
-	recordFailure(linterFailed, data, ReasonInstallFailed)
+	recordFailure(linterSetupFailed, data, ReasonLinterSetupFailed)
 }
 
-// DockerFailed records that the Docker run of the linter can't start, see dockerReasons, and the reason the run
+// PullFailed records that the image of a Docker run can't be pulled and isn't on the machine, and the reason the run
+// fails with. The linter is the one LinterReady knows.
+func PullFailed() {
+	mu.Lock()
+	defer mu.Unlock()
+	data := map[string]any{"reason": LinterPullFailed}
+	if linter != nil {
+		data["linter"], data["eap"] = linter["linter"], linter["eap"]
+	}
+	recordFailure(linterSetupFailed, data, ReasonLinterSetupFailed)
+}
+
+// DockerFailed records that the container engine can't run the linter, see dockerReasons, and the reason the run
 // fails with. The linter is the one LinterReady knows.
 func DockerFailed(reason string) {
 	mu.Lock()
@@ -321,7 +350,7 @@ func DockerFailed(reason string) {
 	if code, ok := linter["linter"]; ok {
 		data["linter"] = code
 	}
-	recordFailure(dockerFailed, data, reason)
+	recordFailure(dockerEngineFailed, data, reason)
 }
 
 func LicenseObtained(kind string, plan string) {
@@ -352,16 +381,12 @@ func RejectLicense(reason string) {
 // Cloud: found, none on purpose, or why it can't be used. httpStatus is the answer of a failed Qodana Cloud request.
 func BaselineResolved(source string, status string, httpStatus int, downloadTime time.Duration) {
 	data := map[string]any{"source": source}
-	id := baselineFailed
+	id := baselineResolved
 	switch {
-	case status == "found":
-		id = baselineFound
 	case slices.Contains(noBaselineReasons, status):
-		// the reason tells the source
-		id, data = baselineNone, map[string]any{}
-	}
-	if id != baselineFound {
-		data["reason"] = status
+		data = map[string]any{"source": "none", "reason": status}
+	case status != "found":
+		id, data["reason"] = baselineFailed, status
 	}
 	if httpStatus != 0 {
 		data["http_status"] = httpStatus
@@ -372,7 +397,7 @@ func BaselineResolved(source string, status string, httpStatus int, downloadTime
 	mu.Lock()
 	defer mu.Unlock()
 	// a missing baseline file is no baseline: problems.found reports baseline=none
-	baselineKnown, hasBaseline = true, id == baselineFound
+	baselineKnown, hasBaseline = true, status == "found"
 	record(groupRun, id, data)
 }
 
@@ -436,7 +461,7 @@ func DockerReady(cpuCount int, memoryBytes int64, engineVersion string) {
 		engineVersion = engineVersion[:i]
 	}
 	trackOnce(
-		groupRun, dockerReady, map[string]any{
+		groupRun, dockerEngineSucceeded, map[string]any{
 			"cpu_count": powerOfTwo(uint64(cpuCount), cpuCounts),
 			"ram_gb":    powerOfTwo(uint64(memoryBytes/gb), memorySizes),
 			"version":   versionName(engineVersion),
@@ -562,23 +587,90 @@ func configSource(local bool, global bool) string {
 	return "none"
 }
 
-// GitPrepared records whether the start commit of an incremental or full-history analysis is in the repository.
-// Without it the analysis runs on the current state, see ScenarioStartCommitMissing.
-func GitPrepared(startCommitFound bool) {
-	mu.Lock()
-	defer mu.Unlock()
-	startCommit := "found"
-	if !startCommitFound {
-		startCommit, scenario = "missing", ScenarioStartCommitMissing
-	}
-	recordOnce(groupRun, gitPrepared, map[string]any{"start_commit": startCommit})
+// GitDiffSucceeded records that the start commit of an incremental or full-history analysis is in the repository.
+func GitDiffSucceeded() {
+	trackOnce(groupRun, gitDiffSucceeded, nil)
 }
 
-// GitFailed records that the analysis needs git, which is not installed, and the reason the run fails with.
-func GitFailed() {
+// GitDiffFailed records why the diff of an incremental or full-history analysis can't be made, see gitReasons, and
+// the reason the run fails with.
+func GitDiffFailed(reason string) {
 	mu.Lock()
 	defer mu.Unlock()
-	recordFailure(gitFailed, nil, ReasonGitMissing)
+	recordFailure(gitDiffFailed, map[string]any{"reason": reason}, ReasonGitDiffFailed)
+}
+
+// ScopeResolved records the files changed between the commits of an incremental analysis of the scenario, scope or
+// reversed-scope.
+func ScopeResolved(scenario string, files int) {
+	mu.Lock()
+	defer mu.Unlock()
+	changedFiles = bucket(files)
+	record(groupRun, incrementalScopeResolved, map[string]any{"scenario": scenario, "changed_files": changedFiles})
+}
+
+// LinterRun begins a run of the linter process and returns the function ending it: analysis.duration_ms is the time
+// the linter runs, setup_ms of command.succeeded and command.failed the wait until its first run.
+func LinterRun() func() {
+	mu.Lock()
+	defer mu.Unlock()
+	start := time.Now()
+	if firstLinterRun.IsZero() {
+		firstLinterRun = start
+	}
+	linterRunning = start
+	return func() {
+		mu.Lock()
+		defer mu.Unlock()
+		linterTime += time.Since(start)
+		linterRunning = time.Time{}
+	}
+}
+
+// ContainerStarted tells that a linter container runs, until CollectFromContainer: an interrupted run doesn't know
+// the time its linter ran.
+func ContainerStarted() {
+	mu.Lock()
+	defer mu.Unlock()
+	containerRunning = true
+}
+
+// linterTimeSoFar is the time the linter has run, with the run which goes on. Must be called under mu.
+func linterTimeSoFar() time.Duration {
+	if linterRunning.IsZero() {
+		return linterTime
+	}
+	return linterTime + time.Since(linterRunning)
+}
+
+// ScopeFailed records that git can't tell the changed files of an incremental analysis, and the reason the run fails
+// with.
+func ScopeFailed() {
+	mu.Lock()
+	defer mu.Unlock()
+	recordFailure(incrementalScopeFailed, nil, ReasonScopeFailed)
+}
+
+// StartIncrementalStep begins a step of an incremental analysis, see the Step constants, and returns the function
+// recording incremental.scan_finished with its exit code.
+func StartIncrementalStep(step string) func(exitCode int) {
+	mu.Lock()
+	defer mu.Unlock()
+	incrementalStep = step
+	start := time.Now()
+	return func(exitCode int) {
+		track(groupRun, incrementalScanFinished, map[string]any{
+			"step": step, "exit_code": exitCode, "duration_ms": time.Since(start).Milliseconds(),
+		})
+	}
+}
+
+// CheckoutFailed records that the commit of the current incremental step can't be checked out, and the reason the
+// run fails with.
+func CheckoutFailed() {
+	mu.Lock()
+	defer mu.Unlock()
+	recordFailure(incrementalCheckoutFailed, map[string]any{"step": incrementalStep}, ReasonCheckoutFailed)
 }
 
 // BootstrapFinished records the bootstrap command and, if it failed, the reason the run fails with. A diff runs it
@@ -606,13 +698,16 @@ func recordFailure(id string, data map[string]any, reason string) {
 
 // StartAnalysis records analysis.started and returns the function recording analysis.succeeded or analysis.failed,
 // with the reason of Finish. runScenario is the one the options ask for: default, scope, reversed-scope or
-// full-history, empty for a linter without a diff.
-func StartAnalysis(runScenario string) func(exitCode int, reason string) {
+// full-history, empty for a linter without a diff. fixes is the fixes the linter applies: none, apply or cleanup.
+func StartAnalysis(runScenario string, fixes string) func(exitCode int, reason string) {
 	mu.Lock()
 	defer mu.Unlock()
-	scenario, analysisMode, analysisStart, analysisDone, analysisReason =
-		runScenario, scanMode(runScenario), time.Now(), false, ""
-	record(groupRun, analysisStarted, map[string]any{"scan_mode": analysisMode})
+	analysisMode, analysisDone, analysisReason = scanMode(runScenario), false, ""
+	fixesStrategy = fixes
+	if fixes != FixesApply && fixes != FixesCleanup {
+		fixesStrategy = FixesNone
+	}
+	record(groupRun, analysisStarted, map[string]any{"scan_mode": analysisMode, "fixes_strategy": fixesStrategy})
 	analyzing = true
 	return func(exitCode int, reason string) {
 		mu.Lock()
@@ -633,15 +728,15 @@ func finishAnalysis(exitCode int, reason string) {
 		// a container may have handed it over already
 		recordOnce(groupRun, licenseRejected, map[string]any{"reason": "expired"})
 	}
-	data := map[string]any{
-		"exit_code":   exitCode,
-		"duration_ms": time.Since(analysisStart).Milliseconds(),
-		"scan_mode":   analysisMode,
+	data := map[string]any{"exit_code": exitCode, "scan_mode": analysisMode}
+	// 0 when the linter doesn't run, in every mode
+	if !linterTimeMissing && !containerRunning {
+		data["duration_ms"] = linterTimeSoFar().Milliseconds()
 	}
-	if analysisMode == scanIncremental {
-		data["scenario"] = scenario
+	if analysisMode == scanIncremental && changedFiles != "" {
+		data["changed_files"] = changedFiles
 	}
-	// the success rate and the duration per linter and mode need no join with linter.ready
+	// the success rate and the duration per linter and mode need no join with linter.setup_succeeded
 	if code, ok := linter["linter"]; ok {
 		data["linter"], data["mode"] = code, linterMode
 	}
@@ -658,7 +753,7 @@ func scanMode(runScenario string) string {
 	case "scope", "reversed-scope":
 		return scanIncremental
 	case "full-history":
-		return scanFullHistory
+		return scanOther
 	}
 	return scanFull
 }
@@ -688,15 +783,16 @@ func Finish(exitCode int, reason string) {
 			ready, done, started := senders, collected, startedAt
 			reason = exitReason(exitCode, reason)
 			finishAnalysis(exitCode, reason)
-			record(
-				resultEvent(
-					commandSucceeded, commandFailed, reason, map[string]any{
-						"exit_code":   exitCode,
-						"stage":       cmp.Or(failedStage, stage),
-						"duration_ms": time.Since(started).Milliseconds(),
-					},
-				),
-			)
+			data := map[string]any{"exit_code": exitCode, "duration_ms": time.Since(started).Milliseconds()}
+			// the wait until the analysis begins, without the linter run nothing to tell
+			if !firstLinterRun.IsZero() {
+				data["setup_ms"] = max(firstLinterRun.Sub(started).Milliseconds(), 0)
+			}
+			// a command which succeeds reaches its last step
+			if !isSuccess(reason) {
+				data["stage"] = cmp.Or(failedStage, stage)
+			}
+			record(resultEvent(commandSucceeded, commandFailed, reason, data))
 			mu.Unlock()
 
 			// the sender and the environment are awaited without mu: their goroutines track under it
@@ -714,7 +810,10 @@ func Finish(exitCode int, reason string) {
 			mu.Lock()
 			h := handover{
 				Events: events, ProjectId: projectId, OrgId: orgId, Reason: reason, Allowed: allowed,
-				AnalysisReason: analysisReason,
+				AnalysisReason: analysisReason, AnalysisMs: new(linterTimeSoFar().Milliseconds()), FixesStrategy: fixesStrategy,
+			}
+			if !firstLinterRun.IsZero() {
+				h.LinterStartedAt = new(firstLinterRun.UnixMilli())
 			}
 			pending := withIds(events)
 			enabled, events = false, nil
@@ -758,12 +857,8 @@ func exitReason(exitCode int, reason string) string {
 		return ReasonSuccess
 	case exitcodes.QodanaFailThresholdExitCode:
 		return ReasonFailThreshold
-	case exitcodes.QodanaEmptyChangesetExitCodePlaceholder:
-		return ReasonEmptyChangeset
 	case exitcodes.QodanaEapLicenseExpiredExitCode:
 		return ReasonLicenseExpired
-	case exitcodes.QodanaTimeoutExitCodePlaceholder:
-		return ReasonTimeout
 	case exitcodes.QodanaOutOfMemoryExitCode:
 		return ReasonOutOfMemory
 	case exitcodes.QodanaInternalErrorExitCode:
@@ -776,7 +871,7 @@ func exitReason(exitCode int, reason string) string {
 }
 
 func isSuccess(reason string) bool {
-	return reason == ReasonSuccess || reason == ReasonFailThreshold || reason == ReasonEmptyChangeset
+	return reason == ReasonSuccess || reason == ReasonFailThreshold
 }
 
 func track(group string, id string, data map[string]any) {
@@ -828,7 +923,7 @@ func withIds(pending []event) []event {
 				data["command"] = command
 			}
 			if tokenSource != "" && (e.Id == licenseObtained || e.Id == licenseRejected) {
-				data["token"] = tokenSource
+				data["token_source"] = tokenSource
 			}
 			e.Data = data
 		}

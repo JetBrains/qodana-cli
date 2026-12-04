@@ -21,6 +21,7 @@ import (
 	"flag"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -101,16 +102,22 @@ func forEachField(check func(group string, event fus.EventDefinition, field fus.
 }
 
 func TestStageHasEveryStep(t *testing.T) {
-	var stages []string
-	for _, f := range finishFields {
-		if f.Path == "stage" {
-			stages = strings.Split(strings.TrimPrefix(f.Rules[0], "enum:"), "|")
-		}
-	}
+	stages := strings.Split(strings.TrimPrefix(stageField.Rules[0], "enum:"), "|")
 	require.NotEmpty(t, stages)
 	for _, e := range definition.Groups[0].Events {
 		if e.ID != commandSucceeded && e.ID != commandFailed {
 			assert.Contains(t, stages, e.ID, "a step the command can end at")
 		}
+	}
+}
+
+func TestAnalysisIdIsOfAnalysisCommands(t *testing.T) {
+	withoutAnalysis := []string{
+		"init" + startedSuffix, "show" + startedSuffix, "contributors" + startedSuffix, linterSelected, reportShown,
+		showFailed, contributorsCounted,
+	}
+	for _, e := range definition.Groups[0].Events {
+		hasId := slices.ContainsFunc(e.Fields, func(f fus.FieldDefinition) bool { return f.Path == "analysis_id" })
+		assert.Equal(t, !slices.Contains(withoutAnalysis, e.ID), hasId, e.ID)
 	}
 }

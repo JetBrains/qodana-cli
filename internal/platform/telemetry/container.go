@@ -23,6 +23,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
@@ -36,14 +37,32 @@ const handoverEnv = "QODANA_STATISTICS_FILE"
 // handoverName is random: a file left in a kept cache dir by a crashed run is never taken for the file of this one.
 var handoverName = "qodana-statistics-" + uuid.NewString() + ".json"
 
-// containerSteps are the events a linter container hands over, containerFailures the ones its run stops at.
+// containerSteps are the events a linter container hands over, containerFailures the ones its run may stop at, see
+// stopsRun. A linter container runs a diff itself, so it hands its incremental steps over.
 var (
 	containerSteps = []string{
-		configResolved, configFailed, licenseObtained, licenseRejected, gitPrepared, gitFailed, bootstrapSucceeded,
-		bootstrapFailed, reportPublished, publishFailed,
+		configResolved, configFailed, licenseObtained, licenseRejected, gitDiffSucceeded, gitDiffFailed,
+		incrementalScopeResolved, incrementalScopeFailed, incrementalCheckoutFailed, incrementalScanFinished,
+		bootstrapSucceeded, bootstrapFailed, reportPublished, publishFailed,
 	}
-	containerFailures = []string{configFailed, licenseRejected, gitFailed, bootstrapFailed}
+	containerFailures = []string{
+		configFailed, licenseRejected, gitDiffFailed, incrementalScopeFailed, incrementalCheckoutFailed, bootstrapFailed,
+	}
+	// repeatedSteps are recorded for each step of a diff, the other events of a container once per run
+	repeatedSteps = []string{incrementalScanFinished}
 )
+
+// stopsRun tells that the run stops at a failed step of a container, as a native one does. An expired license is
+// told by the exit code of the analysis, as a native one is.
+func stopsRun(e event) bool {
+	switch {
+	case !slices.Contains(containerFailures, e.Id):
+		return false
+	case e.Id == licenseRejected:
+		return e.Data["reason"] != "expired"
+	}
+	return true
+}
 
 // handoverVersion changes with the format of the handover file: the CLI of a linter image is of another release.
 const handoverVersion = 1
@@ -56,7 +75,14 @@ type handover struct {
 	Reason    string  `json:"reason"`
 	// AnalysisReason is how the analysis of the container ended, empty from a linter image of an older release
 	AnalysisReason string `json:"analysisReason,omitempty"`
-	Allowed        bool   `json:"allowed"`
+	// AnalysisMs is the time its linter ran, LinterStartedAt the Unix time in milliseconds of its first run, if it
+	// ran: a linter image of an older release tells neither
+	AnalysisMs      *int64 `json:"analysisMs,omitempty"`
+	LinterStartedAt *int64 `json:"linterStartedAt,omitempty"`
+	// FixesStrategy is the fixes its linter applies, which this CLI doesn't know without the configuration: empty
+	// from a linter image of an older release
+	FixesStrategy string `json:"fixesStrategy,omitempty"`
+	Allowed       bool   `json:"allowed"`
 }
 
 // AllowContainer forbids sending the run of a linter container which gets a license-only token, also one given
@@ -78,38 +104,50 @@ func ContainerEnv(containerCacheDir string) string {
 // CollectFromContainer adds what the CLI in the finished linter container handed over to this run. A run starts
 // a container for each analyzed commit, their license events are the same.
 func CollectFromContainer(cacheDir string) {
-	file := filepath.Join(cacheDir, handoverName)
-	content, err := os.ReadFile(file)
-	if err != nil {
-		return
-	}
-	_ = os.Remove(file)
-	var h handover
-	if err := json.Unmarshal(content, &h); err != nil {
-		log.Debugf("Failed to read statistics of the linter container: %v", err)
-		return
-	}
-	if h.Version != handoverVersion {
-		log.Debugf("Statistics of the linter container are of version %d, not %d", h.Version, handoverVersion)
-		return
-	}
+	h, ok := readHandover(filepath.Join(cacheDir, handoverName))
 	mu.Lock()
 	defer mu.Unlock()
+	containerRunning = false
+	if !ok {
+		// forget what the previous container told, as a container which hands its run over does: the exit code of
+		// this one tells how it ended. The time its linter ran is unknown
+		linterTimeMissing, analysisReason, knownReason = true, "", ""
+		return
+	}
 	if !enabled {
 		return
 	}
 	for _, e := range h.Events {
-		if !slices.ContainsFunc(events, func(tracked event) bool { return tracked.Id == e.Id }) {
+		repeated := slices.Contains(repeatedSteps, e.Id)
+		if repeated || !slices.ContainsFunc(events, func(tracked event) bool { return tracked.Id == e.Id }) {
 			events = append(events, e)
 		}
-		// the run stops at the failed step, as a native one does, whatever this run does after the container; an
-		// expired license is told by the exit code of the analysis, as a native one is
-		if slices.Contains(containerFailures, e.Id) && e.Data["reason"] != "expired" {
+		// the run stops at the failed step whatever this run does after the container
+		if stopsRun(e) {
 			failedStage = e.Id
 		}
-		// the diff the host left to the container ran on the current state
-		if e.Id == gitPrepared && e.Data["start_commit"] == "missing" {
-			scenario = ScenarioStartCommitMissing
+		// the container runs the diff
+		if bucket, ok := e.Data["changed_files"].(string); ok && e.Id == incrementalScopeResolved {
+			changedFiles = bucket
+		}
+	}
+	// a full-history run starts a container for each commit: the linter time is their sum
+	if h.AnalysisMs == nil {
+		linterTimeMissing = true
+	} else {
+		linterTime += time.Duration(*h.AnalysisMs) * time.Millisecond
+	}
+	if h.LinterStartedAt != nil {
+		started := time.UnixMilli(*h.LinterStartedAt)
+		if firstLinterRun.IsZero() || started.Before(firstLinterRun) {
+			firstLinterRun = started
+		}
+	}
+	if h.FixesStrategy != "" {
+		for _, e := range events {
+			if e.Id == analysisStarted {
+				e.Data["fixes_strategy"] = h.FixesStrategy
+			}
 		}
 	}
 	projectId, orgId = cmp.Or(h.ProjectId, projectId), cmp.Or(h.OrgId, orgId)
@@ -125,6 +163,26 @@ func CollectFromContainer(cacheDir string) {
 		failedStage = publishFailed
 	}
 	allowed = allowed && h.Allowed
+}
+
+// readHandover reads the handover file of a container and removes it. A container killed during the analysis, like
+// out of memory, hands nothing over, one of an image of another release hands another format over.
+func readHandover(file string) (handover, bool) {
+	var h handover
+	content, err := os.ReadFile(file)
+	if err != nil {
+		return h, false
+	}
+	_ = os.Remove(file)
+	if err := json.Unmarshal(content, &h); err != nil {
+		log.Debugf("Failed to read statistics of the linter container: %v", err)
+		return h, false
+	}
+	if h.Version != handoverVersion {
+		log.Debugf("Statistics of the linter container are of version %d, not %d", h.Version, handoverVersion)
+		return h, false
+	}
+	return h, true
 }
 
 func handoverFile() string {

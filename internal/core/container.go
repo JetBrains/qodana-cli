@@ -233,7 +233,7 @@ func PullImage(dockerClient client.APIClient, image string) {
 			telemetry.LinterPrepared(telemetry.SetupDockerLocal, time.Since(pullStart))
 			return
 		}
-		telemetry.DockerFailed(telemetry.ReasonPullFailed)
+		telemetry.PullFailed()
 		log.Fatal(pullErr)
 	}
 	pulled, _ := dockerClient.ImageInspect(ctx, image)
@@ -576,6 +576,7 @@ func runContainer(ctx context.Context, dockerClient client.APIClient, opts *clie
 	if _, err = dockerClient.ContainerStart(ctx, createResp.ID, client.ContainerStartOptions{}); err != nil {
 		log.Fatal("couldn't bootstrap the container ", err)
 	}
+	telemetry.ContainerStarted()
 	return waitResult
 }
 

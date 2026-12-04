@@ -150,7 +150,7 @@ func downloadAndInstallIDE(
 	return installDir
 }
 
-// getIde returns the download of the native linter, or the reason of linter.failed when there is none.
+// getIde returns the download of the native linter, or the reason of linter.setup_failed when there is none.
 //
 //goland:noinspection GoBoolExpressions
 func getIde(analyzer product.Analyzer) (*ReleaseDownloadInfo, string) {

@@ -64,8 +64,23 @@ func TestEventsMatchScheme(t *testing.T) {
 		{groupRun, configResolved, 0, map[string]any{"source": "local_and_global"}},
 		{groupRun, configFailed, 0, map[string]any{"source": "global", "reason": ConfigGlobalIdUnknown}},
 		{groupRun, configFailed, 0, map[string]any{"reason": ConfigParseFailed}},
-		{groupRun, gitPrepared, 0, map[string]any{"start_commit": "missing"}},
-		{groupRun, gitFailed, 0, map[string]any{}},
+		{groupRun, gitDiffSucceeded, 0, map[string]any{}},
+		{groupRun, gitDiffFailed, 0, map[string]any{"reason": GitNotRepository}},
+		{groupRun, incrementalScopeResolved, 0, map[string]any{"scenario": "reversed-scope", "changed_files": "10+"}},
+		{groupRun, incrementalScopeFailed, 0, map[string]any{}},
+		{groupRun, incrementalCheckoutFailed, 0, map[string]any{"step": StepSecond}},
+		{
+			groupRun,
+			incrementalScanFinished,
+			0,
+			map[string]any{"step": StepApply, "exit_code": 255, "duration_ms": int64(60000)},
+		},
+		{
+			groupRun,
+			incrementalScanFinished,
+			0,
+			map[string]any{"step": StepCleanup, "exit_code": 0, "duration_ms": int64(60000)},
+		},
 		{groupRun, bootstrapSucceeded, 0, map[string]any{"duration_ms": int64(3000)}},
 		{
 			groupRun,
@@ -77,7 +92,7 @@ func TestEventsMatchScheme(t *testing.T) {
 		{groupRun, licenseRejected, 0, map[string]any{"reason": "token_declined"}},
 		{
 			groupRun,
-			linterReady,
+			linterSetupSucceeded,
 			0,
 			map[string]any{
 				"linter": "QDJVM", "version": "2025.3", "paid": true, "eap": false,
@@ -86,7 +101,7 @@ func TestEventsMatchScheme(t *testing.T) {
 		},
 		{
 			groupRun,
-			linterReady,
+			linterSetupSucceeded,
 			0,
 			map[string]any{
 				"linter": "QDPYC", "version": "latest", "paid": false, "eap": true,
@@ -95,30 +110,31 @@ func TestEventsMatchScheme(t *testing.T) {
 		},
 		{
 			groupRun,
-			linterFailed,
+			linterSetupFailed,
 			0,
 			map[string]any{
 				"linter": "QDGO", "reason": LinterDownloadFailed, "http_status": 407, "eap": false,
 			},
 		},
-		{groupRun, dockerReady, 0, map[string]any{"cpu_count": "8", "ram_gb": "4", "version": "27.3.1"}},
-		{groupRun, dockerFailed, 0, map[string]any{"linter": "QDGO", "reason": ReasonPullFailed}},
-		{groupRun, baselineFound, 0, map[string]any{"source": "cloud", "request_ms": int64(250)}},
-		{groupRun, baselineNone, 0, map[string]any{"reason": "not_connected"}},
+		{groupRun, dockerEngineSucceeded, 0, map[string]any{"cpu_count": "8", "ram_gb": "4", "version": "27.3.1"}},
+		{groupRun, dockerEngineFailed, 0, map[string]any{"linter": "QDGO", "reason": ReasonDockerNotLinux}},
+		{groupRun, linterSetupFailed, 0, map[string]any{"linter": "QDJVM", "reason": LinterPullFailed, "eap": false}},
+		{groupRun, baselineResolved, 0, map[string]any{"source": "cloud", "request_ms": int64(250)}},
+		{groupRun, baselineResolved, 0, map[string]any{"source": "none", "reason": "not_connected"}},
 		{
 			groupRun,
 			baselineFailed,
 			0,
 			map[string]any{"source": "cloud", "reason": "request_failed", "http_status": 403, "request_ms": int64(25)},
 		},
-		{groupRun, analysisStarted, 0, map[string]any{"scan_mode": scanIncremental}},
+		{groupRun, analysisStarted, 0, map[string]any{"scan_mode": scanIncremental, "fixes_strategy": FixesCleanup}},
 		{
 			groupRun,
 			analysisSucceeded,
 			0,
 			map[string]any{
 				"exit_code": 255, "result": ReasonFailThreshold, "duration_ms": int64(1234), "scan_mode": scanFull,
-				"linter": "QDJVM", "mode": "docker",
+				"linter": "QDJVM", "mode": modeDockerSpawned,
 			},
 		},
 		{
@@ -129,12 +145,13 @@ func TestEventsMatchScheme(t *testing.T) {
 				"exit_code":   1,
 				"reason":      ReasonLinterError,
 				"duration_ms": int64(1234),
-				"scan_mode":   scanIncremental,
-				"scenario":    "reversed-scope",
+				"scan_mode":   scanOther,
+				"linter":      "QDCLC",
+				"mode":        modeDockerHost,
 			},
 		},
 		{groupRun, linterSelected, 0, map[string]any{"linter": "QDNETC", "mode": "native", "preconfigured": false}},
-		{groupRun, licenseRejected, 0, map[string]any{"reason": "expired", "token": "keychain"}},
+		{groupRun, licenseRejected, 0, map[string]any{"reason": "expired", "token_source": "keychain"}},
 		{
 			groupRun,
 			problemsFound,
@@ -151,7 +168,7 @@ func TestEventsMatchScheme(t *testing.T) {
 			commandSucceeded,
 			0,
 			map[string]any{
-				"command": "scan", "exit_code": 0, "result": ReasonSuccess, "stage": problemsFound, "duration_ms": int64(5),
+				"command": "scan", "exit_code": 0, "result": ReasonSuccess, "duration_ms": int64(5),
 			},
 		},
 		{
@@ -159,7 +176,7 @@ func TestEventsMatchScheme(t *testing.T) {
 			commandFailed,
 			0,
 			map[string]any{
-				"command": "scan", "exit_code": -1, "reason": ReasonPullFailed, "stage": dockerFailed,
+				"command": "scan", "exit_code": -1, "reason": ReasonLinterSetupFailed, "stage": linterSetupFailed,
 				"duration_ms": int64(5),
 			},
 		},
@@ -201,15 +218,12 @@ func TestEventsMatchScheme(t *testing.T) {
 func TestCommandsMatchScheme(t *testing.T) {
 	validator := newTestValidator(t)
 	for _, command := range []string{"init", "scan", "send", "show", "contributors"} {
-		data := map[string]any{
-			"command": command, "exit_code": 0, "result": ReasonSuccess, "stage": command + startedSuffix,
-		}
+		data := map[string]any{"command": command, "exit_code": 0, "result": ReasonSuccess}
 		validated, dropped := validator.Validate(
 			fus.LogEvent{Group: fus.Group(groupRun, 1), Event: fus.EventAction{ID: commandSucceeded, Data: data}},
 		)
 		require.False(t, dropped, command)
 		assert.Equal(t, command, validated.Event.Data["command"])
-		assert.Equal(t, command+startedSuffix, validated.Event.Data["stage"])
 	}
 }
 
@@ -246,7 +260,7 @@ func TestShowIsSent(t *testing.T) {
 
 	report := <-received
 	assert.Equal(t, map[string]any{"target": "cloud"}, lastEvent(report, reportShown))
-	assert.Equal(t, reportShown, lastEvent(report, commandSucceeded)["stage"])
+	assert.NotContains(t, lastEvent(report, commandSucceeded), "stage", "a command which succeeds reaches its last step")
 	assert.Equal(t, "show", lastEvent(report, commandSucceeded)["command"])
 }
 
@@ -362,7 +376,7 @@ func TestPostHogGetsTheEventsOfFus(t *testing.T) {
 				map[string]any{"command": "scan", "reason": "invented", "org_id": "org hash"},
 			},
 			{groupEnv, "system", 1700000000002, map[string]any{"os": "linux"}},
-			{groupRun, dockerReady, 1700000000003, map[string]any{"version": "27.3.1"}},
+			{groupRun, dockerEngineSucceeded, 1700000000003, map[string]any{"version": "27.3.1"}},
 		},
 	)
 
@@ -402,45 +416,61 @@ func TestContainerHandsTheRunOver(t *testing.T) {
 	t.Setenv(handoverEnv, filepath.Join(cacheDir, handoverName))
 	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
 	LicenseObtained("cloud", "ULTIMATE")
-	GitPrepared(false)
+	// the host has the commit, git in the container doesn't see it
+	GitDiffFailed(GitEndCommitMissing)
 	Allow(false)
-	Finish(1, ReasonLinterError)
+	Finish(1, ReasonFatal)
 	// the CLI on the host
 	reset(t)
-	enabled, scenario = true, "scope"
+	enabled = true
 
 	CollectFromContainer(cacheDir)
 
-	assert.Equal(t, ScenarioStartCommitMissing, scenario)
 	require.Len(t, events, 2, "the steps the container knows, not its started event")
 	assert.Equal(t, licenseObtained, events[0].Id)
-	assert.Equal(t, gitPrepared, events[1].Id)
-	assert.Equal(t, ReasonLinterError, exitReason(1, ""))
+	assert.Equal(t, gitDiffFailed, events[1].Id)
+	assert.Equal(t, gitDiffFailed, failedStage, "the run stops at the diff")
+	assert.Equal(t, ReasonGitDiffFailed, exitReason(1, ""))
 	assert.False(t, allowed, "a container forbidden to send forbids the run")
 }
 
-func TestContainerReportsOnlyAMissingStartCommit(t *testing.T) {
-	for requested, expected := range map[string]map[bool]string{
-		// a full-history host runs the loop: each container runs a single revision, a default or scope run
-		"full-history": {false: "full-history", true: ScenarioStartCommitMissing},
-		"scope":        {false: "scope", true: ScenarioStartCommitMissing},
-	} {
-		for missing, scenarioReported := range expected {
-			cacheDir := t.TempDir()
-			startCommit := map[bool]string{false: "found", true: "missing"}[missing]
-			handOver(
-				filepath.Join(cacheDir, handoverName), handover{
-					Allowed: true,
-					Events:  []event{{groupRun, gitPrepared, 1, map[string]any{"start_commit": startCommit}}},
-				},
-			)
-			reset(t)
-			enabled, scenario = true, requested
+func TestContainerHandsTheDiffStepsOver(t *testing.T) {
+	cacheDir := t.TempDir()
+	fakeFus(t)
+	t.Setenv(handoverEnv, filepath.Join(cacheDir, handoverName))
+	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
+	GitDiffSucceeded()
+	ScopeResolved("scope", 12)
+	StartIncrementalStep(StepFirst)(0)
+	StartIncrementalStep(StepSecond)(255)
+	Finish(255, "")
+	reset(t)
+	enabled = true
 
-			CollectFromContainer(cacheDir)
+	CollectFromContainer(cacheDir)
 
-			assert.Equal(t, scenarioReported, scenario, "%s, start commit missing: %v", requested, missing)
+	var steps []any
+	for _, e := range events {
+		if e.Id == incrementalScanFinished {
+			steps = append(steps, e.Data["step"])
 		}
+	}
+	assert.Equal(t, []any{StepFirst, StepSecond}, steps, "each step of the diff")
+	assert.Equal(t, map[string]any{"scenario": "scope", "changed_files": "10+"}, events[1].Data)
+}
+
+func TestContainerFailuresStopTheRun(t *testing.T) {
+	for e, stops := range map[*event]bool{
+		{Id: gitDiffFailed, Data: map[string]any{"reason": GitNotInstalled}}:       true,
+		{Id: gitDiffFailed, Data: map[string]any{"reason": GitStartCommitMissing}}: true,
+		{Id: gitDiffFailed, Data: map[string]any{"reason": GitNotRepository}}:      true,
+		{Id: licenseRejected, Data: map[string]any{"reason": "expired"}}:           false,
+		{Id: licenseRejected, Data: map[string]any{"reason": "token_invalid"}}:     true,
+		{Id: incrementalCheckoutFailed, Data: map[string]any{"step": StepSecond}}:  true,
+		{Id: incrementalScopeFailed}:                                               true,
+		{Id: incrementalScanFinished, Data: map[string]any{"step": StepFirst}}:     false,
+	} {
+		assert.Equal(t, stops, stopsRun(*e), "%s %v", e.Id, e.Data)
 	}
 }
 
@@ -510,7 +540,7 @@ func TestExpiredLicenseIsRejected(t *testing.T) {
 	reset(t)
 	enabled = true
 
-	StartAnalysis("")(exitcodes.QodanaEapLicenseExpiredExitCode, "")
+	StartAnalysis("", FixesNone)(exitcodes.QodanaEapLicenseExpiredExitCode, "")
 
 	assert.True(
 		t, slices.ContainsFunc(
@@ -525,11 +555,11 @@ func TestGivenReasonKeepsTheKnownOne(t *testing.T) {
 	reset(t)
 	enabled = true
 
-	StartAnalysis("")(0, ReasonEmptyChangeset)
+	StartAnalysis("", FixesNone)(255, ReasonFailThreshold)
 	Fail(ReasonLicenseRejected)
-	StartAnalysis("")(3, ReasonTimeout)
+	StartAnalysis("", FixesNone)(3, ReasonTimeout)
 
-	assert.Equal(t, ReasonEmptyChangeset, events[1].Data["result"])
+	assert.Equal(t, ReasonFailThreshold, events[1].Data["result"])
 	assert.Equal(t, ReasonLicenseRejected, events[3].Data["reason"], "a container may have handed a failure over")
 }
 
@@ -648,6 +678,7 @@ func TestNativeLinterIsReadyAfterTheDownload(t *testing.T) {
 		"downloaded":   {func() { LinterPrepared(SetupNativeDownloaded, time.Second) }, "native", SetupNativeDownloaded},
 		"preinstalled": {func() {}, "native", SetupNativePreinstalled},
 		"third-party":  {func() {}, "third_party", SetupThirdParty},
+		"image":        {func() {}, "docker", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			reset(t)
@@ -656,25 +687,46 @@ func TestNativeLinterIsReadyAfterTheDownload(t *testing.T) {
 			tc.prepare()
 			LinterReady("QDGO", "2025.3", true, false, tc.mode)
 
+			if tc.setup == "" {
+				assert.Empty(t, events, "an image is set up once it is pulled")
+				return
+			}
 			require.Len(t, events, 1)
-			assert.Equal(t, linterReady, events[0].Id)
+			assert.Equal(t, linterSetupSucceeded, events[0].Id)
 			assert.Equal(t, tc.setup, events[0].Data["setup"])
 		})
 	}
 }
 
-func TestDockerFailedIsTheReason(t *testing.T) {
+func TestDockerEngineFailedIsTheReason(t *testing.T) {
 	received := fakeFus(t)
 	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
 	LinterReady("QDJVM", "2025.3", true, false, "docker")
-	DockerFailed(ReasonPullFailed)
+	DockerFailed(ReasonDockerNotLinux)
 	Finish(1, "")
 
 	report := <-received
-	assert.Equal(t, map[string]any{"linter": "QDJVM", "reason": ReasonPullFailed}, lastEvent(report, dockerFailed))
-	assert.Nil(t, lastEvent(report, linterReady))
-	assert.Equal(t, ReasonPullFailed, lastEvent(report, commandFailed)["reason"])
-	assert.Equal(t, dockerFailed, lastEvent(report, commandFailed)["stage"])
+	assert.Equal(
+		t, map[string]any{"linter": "QDJVM", "reason": ReasonDockerNotLinux}, lastEvent(report, dockerEngineFailed),
+	)
+	assert.Equal(t, ReasonDockerNotLinux, lastEvent(report, commandFailed)["reason"])
+	assert.Equal(t, dockerEngineFailed, lastEvent(report, commandFailed)["stage"])
+}
+
+func TestPullFailedIsALinterSetupFailure(t *testing.T) {
+	received := fakeFus(t)
+	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
+	LinterReady("QDJVM", "2025.3", true, true, "docker")
+	PullFailed()
+	Finish(1, "")
+
+	report := <-received
+	assert.Equal(
+		t, map[string]any{"linter": "QDJVM", "reason": LinterPullFailed, "eap": true}, lastEvent(report, linterSetupFailed),
+	)
+	assert.Nil(t, lastEvent(report, linterSetupSucceeded))
+	assert.Equal(t, ReasonLinterSetupFailed, lastEvent(report, commandFailed)["reason"])
+	assert.Equal(t, linterSetupFailed, lastEvent(report, commandFailed)["stage"])
 }
 
 func TestNativeDownloadFailedIsTheReason(t *testing.T) {
@@ -683,10 +735,10 @@ func TestNativeDownloadFailedIsTheReason(t *testing.T) {
 
 	LinterFailed("QDGO", LinterNoRelease, 0, true)
 
-	assert.Equal(t, []event{{groupRun, linterFailed, events[0].Time, map[string]any{
+	assert.Equal(t, []event{{groupRun, linterSetupFailed, events[0].Time, map[string]any{
 		"linter": "QDGO", "reason": LinterNoRelease, "eap": true,
 	}}}, events)
-	assert.Equal(t, ReasonInstallFailed, knownReason)
+	assert.Equal(t, ReasonLinterSetupFailed, knownReason)
 
 	reset(t)
 	enabled = true
@@ -696,7 +748,7 @@ func TestNativeDownloadFailedIsTheReason(t *testing.T) {
 
 func TestBaselineEvents(t *testing.T) {
 	for status, id := range map[string]string{
-		"found": baselineFound, "not_connected": baselineNone, "disabled": baselineNone, "empty": baselineNone,
+		"found": baselineResolved, "not_connected": baselineResolved, "disabled": baselineResolved, "empty": baselineResolved,
 		"missing": baselineFailed, "unsupported": baselineFailed, "timeout": baselineFailed,
 		"request_failed": baselineFailed, "invalid_response": baselineFailed, "io_error": baselineFailed,
 	} {
@@ -707,37 +759,33 @@ func TestBaselineEvents(t *testing.T) {
 
 		require.Len(t, events, 1, status)
 		assert.Equal(t, id, events[0].Id, status)
-		if id == baselineFound {
-			assert.NotContains(t, events[0].Data, "reason")
-		} else {
-			assert.Equal(t, status, events[0].Data["reason"])
-		}
-		if id == baselineNone {
-			assert.NotContains(t, events[0].Data, "source", "the reason tells it")
+		switch {
+		case status == "found":
+			assert.Equal(t, map[string]any{"source": "cloud"}, events[0].Data)
+			assert.True(t, hasBaseline)
+		case id == baselineResolved:
+			assert.Equal(t, map[string]any{"source": "none", "reason": status}, events[0].Data, "no baseline on purpose")
+			assert.False(t, hasBaseline)
+		default:
+			assert.Equal(t, map[string]any{"source": "cloud", "reason": status}, events[0].Data)
 		}
 	}
 }
 
 func TestScanMode(t *testing.T) {
-	for runScenario, expected := range map[string]struct {
-		mode     string
-		scenario any
-	}{
-		"":               {scanFull, nil},
-		"default":        {scanFull, nil},
-		"scope":          {scanIncremental, "scope"},
-		"reversed-scope": {scanIncremental, "reversed-scope"},
-		"full-history":   {scanFullHistory, nil},
+	for runScenario, mode := range map[string]string{
+		"": scanFull, "default": scanFull, "scope": scanIncremental, "reversed-scope": scanIncremental,
+		"full-history": scanOther,
 	} {
 		reset(t)
 		enabled = true
 
-		StartAnalysis(runScenario)(1, "")
+		StartAnalysis(runScenario, FixesNone)(1, "")
 
-		assert.Equal(t, expected.mode, events[0].Data["scan_mode"], runScenario)
+		assert.Equal(t, mode, events[0].Data["scan_mode"], runScenario)
 		assert.Equal(t, analysisFailed, events[1].Id)
-		assert.Equal(t, expected.mode, events[1].Data["scan_mode"], runScenario)
-		assert.Equal(t, expected.scenario, events[1].Data["scenario"], runScenario)
+		assert.Equal(t, mode, events[1].Data["scan_mode"], runScenario)
+		assert.NotContains(t, events[1].Data, "scenario", "incremental.scope_resolved tells it")
 	}
 }
 
@@ -745,12 +793,12 @@ func TestAnalysisFailsWithItsReasons(t *testing.T) {
 	reset(t)
 	enabled = true
 
-	StartAnalysis("")(1, ReasonLinterError)
+	StartAnalysis("", FixesNone)(1, ReasonLinterError)
 	// a Docker engine without Linux, which docker.failed tells too
-	StartAnalysis("")(1, ReasonDockerNotLinux)
+	StartAnalysis("", FixesNone)(1, ReasonDockerNotLinux)
 	// a linter container hands over the plugins it can't install
-	StartAnalysis("")(1, ReasonPluginsFailed)
-	StartAnalysis("")(1, ReasonCancelled)
+	StartAnalysis("", FixesNone)(1, ReasonPluginsFailed)
+	StartAnalysis("", FixesNone)(1, ReasonCancelled)
 
 	assert.Equal(t, ReasonLinterError, events[1].Data["reason"])
 	assert.Equal(t, ReasonDockerNotLinux, events[3].Data["reason"])
@@ -758,18 +806,70 @@ func TestAnalysisFailsWithItsReasons(t *testing.T) {
 	assert.Equal(t, other, events[7].Data["reason"], "qodana scan is cancelled before the analysis")
 }
 
-func TestMissingStartCommitIsTheScenario(t *testing.T) {
+func TestGitDiff(t *testing.T) {
+	for _, reason := range gitReasons {
+		reset(t)
+		enabled = true
+
+		GitDiffFailed(reason)
+
+		assert.Equal(t, map[string]any{"reason": reason}, events[0].Data)
+		assert.Equal(t, gitDiffFailed, failedStage, "every failure of the diff stops the run")
+		assert.Equal(t, ReasonGitDiffFailed, knownReason, reason)
+	}
+
+	reset(t)
+	enabled = true
+	GitDiffSucceeded()
+	// the second commit of a full-history run
+	GitDiffSucceeded()
+	assert.Equal(t, []event{{groupRun, gitDiffSucceeded, events[0].Time, nil}}, events)
+}
+
+func TestEmptyDiffIsASuccess(t *testing.T) {
+	received := fakeFus(t)
+	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
+	finishAnalysis := StartAnalysis("scope", FixesNone)
+	ScopeResolved("scope", 0)
+	finishAnalysis(0, ReasonSuccess)
+	Finish(0, ReasonSuccess)
+
+	report := <-received
+	assert.Equal(t, "0", lastEvent(report, incrementalScopeResolved)["changed_files"])
+	assert.Equal(t, ReasonSuccess, lastEvent(report, analysisSucceeded)["result"])
+}
+
+func TestIncrementalSteps(t *testing.T) {
+	received := fakeFus(t)
+	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
+	StartAnalysis("reversed-scope", FixesNone)
+	ScopeResolved("reversed-scope", 3)
+	StartIncrementalStep(StepFirst)(0)
+	StartIncrementalStep(StepSecond)
+	CheckoutFailed()
+	// the log.Fatal after it
+	Finish(1, ReasonFatal)
+
+	report := <-received
+	finished := lastEvent(report, incrementalScanFinished)
+	assert.Equal(t, StepFirst, finished["step"])
+	assert.EqualValues(t, 0, finished["exit_code"])
+	assert.Contains(t, finished, "duration_ms")
+	assert.Equal(t, map[string]any{"step": StepSecond}, lastEvent(report, incrementalCheckoutFailed))
+	assert.Equal(t, ReasonCheckoutFailed, lastEvent(report, analysisFailed)["reason"])
+	assert.Equal(t, ReasonCheckoutFailed, lastEvent(report, commandFailed)["reason"])
+	assert.Equal(t, incrementalCheckoutFailed, lastEvent(report, commandFailed)["stage"])
+}
+
+func TestScopeFailedIsTheReason(t *testing.T) {
 	reset(t)
 	enabled = true
 
-	finishAnalysis := StartAnalysis("scope")
-	GitPrepared(false)
-	finishAnalysis(0, "")
+	ScopeFailed()
 
-	assert.Equal(t, map[string]any{"start_commit": "missing"}, events[1].Data)
-	assert.Equal(t, analysisSucceeded, events[2].Id)
-	assert.Equal(t, ScenarioStartCommitMissing, events[2].Data["scenario"])
-	assert.Equal(t, ReasonSuccess, events[2].Data["result"])
+	assert.Nil(t, events[0].Data)
+	assert.Equal(t, ReasonScopeFailed, knownReason)
+	assert.Equal(t, incrementalScopeFailed, failedStage)
 }
 
 func TestConfigSource(t *testing.T) {
@@ -796,7 +896,9 @@ func TestFailedStepsAreTheReason(t *testing.T) {
 			map[string]any{"source": "local", "reason": ConfigLinterMismatch},
 			ReasonInvalidConfig,
 		},
-		gitFailed: {GitFailed, nil, ReasonGitMissing},
+		gitDiffFailed: {
+			func() { GitDiffFailed(GitNotInstalled) }, map[string]any{"reason": GitNotInstalled}, ReasonGitDiffFailed,
+		},
 	} {
 		received := fakeFus(t)
 		Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
@@ -857,36 +959,36 @@ func TestContainerFailureIsTheStage(t *testing.T) {
 	track(groupRun, analysisStarted, nil)
 	handOver(
 		filepath.Join(cacheDir, handoverName), handover{
-			Events: []event{{groupRun, gitFailed, 1, map[string]any{"reason": ReasonGitMissing}}},
-			Reason: ReasonGitMissing,
+			Events: []event{{groupRun, gitDiffFailed, 1, map[string]any{"reason": GitNotInstalled}}},
+			Reason: ReasonGitDiffFailed,
 		},
 	)
 
 	CollectFromContainer(cacheDir)
 	track(groupRun, analysisFailed, nil)
 
-	assert.Equal(t, gitFailed, cmp.Or(failedStage, stage))
-	assert.Equal(t, ReasonGitMissing, exitReason(1, ""))
+	assert.Equal(t, gitDiffFailed, cmp.Or(failedStage, stage))
+	assert.Equal(t, ReasonGitDiffFailed, exitReason(1, ""))
 }
 
 func TestFinishClosesTheAnalysis(t *testing.T) {
 	received := fakeFus(t)
 	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
-	StartAnalysis("")
-	GitFailed()
+	StartAnalysis("", FixesNone)
+	GitDiffFailed(GitNotInstalled)
 	// the log.Fatal after it, which leaves the analysis open
 	Finish(1, ReasonFatal)
 
 	report := <-received
-	assert.Equal(t, ReasonGitMissing, lastEvent(report, analysisFailed)["reason"], "the reason of command.failed")
-	assert.Equal(t, gitFailed, lastEvent(report, commandFailed)["stage"], "the step it failed at")
+	assert.Equal(t, ReasonGitDiffFailed, lastEvent(report, analysisFailed)["reason"], "the reason of command.failed")
+	assert.Equal(t, gitDiffFailed, lastEvent(report, commandFailed)["stage"], "the step it failed at")
 }
 
 func TestContainerTellsHowItsAnalysisEnded(t *testing.T) {
 	cacheDir := t.TempDir()
 	reset(t)
 	enabled = true
-	finishAnalysis := StartAnalysis("")
+	finishAnalysis := StartAnalysis("", FixesNone)
 	handOver(
 		filepath.Join(cacheDir, handoverName), handover{
 			Events:         []event{{groupRun, publishFailed, 1, nil}},
@@ -910,29 +1012,29 @@ func TestAnalysisTellsTheLinter(t *testing.T) {
 	enabled = true
 
 	LinterReady("QDCPP", "2025.3", true, false, "third_party")
-	StartAnalysis("")(0, "")
+	StartAnalysis("", FixesNone)(0, "")
 
 	assert.Equal(t, "QDCPP", events[2].Data["linter"])
-	assert.Equal(t, "third_party", events[2].Data["mode"])
+	assert.Equal(t, modeNative, events[2].Data["mode"], "the product code tells a third-party linter")
 }
 
-func TestQodanaImageIsTheContainerMode(t *testing.T) {
+func TestQodanaImageIsTheDockerHostMode(t *testing.T) {
 	reset(t)
 	enabled = true
 	t.Setenv(qdenv.QodanaDockerEnv, "true")
 
 	LinterReady("QDJVM", "2025.3", true, false, "native")
-	StartAnalysis("")(0, "")
+	StartAnalysis("", FixesNone)(0, "")
 
 	assert.Equal(t, SetupNativePreinstalled, events[0].Data["setup"])
-	assert.Equal(t, "container", events[2].Data["mode"])
+	assert.Equal(t, modeDockerHost, events[2].Data["mode"])
 }
 
 func TestOlderContainerWithoutTheAnalysisReason(t *testing.T) {
 	cacheDir := t.TempDir()
 	reset(t)
 	enabled = true
-	finishAnalysis := StartAnalysis("")
+	finishAnalysis := StartAnalysis("", FixesNone)
 	handOver(filepath.Join(cacheDir, handoverName), handover{Reason: ReasonLinterError})
 
 	CollectFromContainer(cacheDir)
@@ -944,9 +1046,9 @@ func TestOlderContainerWithoutTheAnalysisReason(t *testing.T) {
 func TestStageIsTheFailedStep(t *testing.T) {
 	received := fakeFus(t)
 	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
-	StartAnalysis("")
+	StartAnalysis("", FixesNone)
 	BootstrapFinished(2, time.Second)
-	GitPrepared(true)
+	GitDiffSucceeded()
 	Finish(2, "")
 
 	assert.Equal(t, bootstrapFailed, lastEvent(<-received, commandFailed)["stage"], "not a later event")
@@ -964,7 +1066,7 @@ func TestAnalysisEndsOnce(t *testing.T) {
 	reset(t)
 	enabled = true
 
-	StartAnalysis("")(1, ReasonLinterError)
+	StartAnalysis("", FixesNone)(1, ReasonLinterError)
 	finishAnalysis(1, ReasonFatal)
 
 	ends := slices.DeleteFunc(slices.Clone(events), func(e event) bool { return e.Id == analysisStarted })
@@ -1109,7 +1211,7 @@ func TestExitReason(t *testing.T) {
 	Fail(ReasonDockerUnavailable)
 	assert.Equal(t, ReasonDockerUnavailable, exitReason(1, ReasonFatal), "a known failure is more precise")
 
-	assert.True(t, isSuccess(ReasonEmptyChangeset))
+	assert.True(t, isSuccess(ReasonFailThreshold))
 	assert.False(t, isSuccess(ReasonFatal))
 }
 
@@ -1125,7 +1227,7 @@ func TestRunIsSent(t *testing.T) {
 	SetCloudIds(testProject, testOrg)
 	LicenseObtained("cloud", "ULTIMATE")
 	BaselineResolved("cloud", "found", 0, time.Second)
-	finishAnalysis := StartAnalysis("")
+	finishAnalysis := StartAnalysis("", FixesNone)
 	finishAnalysis(0, "")
 	Finish(0, "")
 
@@ -1138,13 +1240,13 @@ func TestRunIsSent(t *testing.T) {
 		t,
 		ids,
 		[]string{
-			"scan" + startedSuffix, licenseObtained, baselineFound, analysisStarted, analysisSucceeded, commandSucceeded,
+			"scan" + startedSuffix, licenseObtained, baselineResolved, analysisStarted, analysisSucceeded, commandSucceeded,
 			"system",
 		},
 	)
 	last := lastEvent(report, commandSucceeded)
 	assert.Equal(t, ReasonSuccess, last["result"])
-	assert.Equal(t, analysisSucceeded, last["stage"])
+	assert.NotContains(t, last, "stage")
 	assert.Equal(t, testProject, last["project_id"], "the ids of Qodana Cloud are sent as they are")
 	assert.Equal(t, testOrg, last["org_id"])
 	assert.Equal(t, testDevice+" 2026.2.3", <-connected, "the device id of the linter, the version of the binary")
@@ -1162,7 +1264,7 @@ func TestRejectedLicenseFinishesRun(t *testing.T) {
 	last := lastEvent(report, commandFailed)
 	assert.Equal(t, ReasonLicenseRejected, last["reason"], "the exit handler reports the rejection")
 	assert.Equal(t, licenseRejected, last["stage"])
-	assert.Equal(t, "prompt", lastEvent(report, licenseRejected)["token"])
+	assert.Equal(t, "prompt", lastEvent(report, licenseRejected)["token_source"])
 }
 
 func TestNothingIsCollectedWithoutPermission(t *testing.T) {
@@ -1300,8 +1402,12 @@ func reset(t *testing.T) {
 	restore := func() {
 		disabled, connect, build = true, newSender, version.Version
 		enabled, collectionStarted, allowed, analyzing = false, false, true, false
-		command, projectId, orgId, analysisId, scenario, stage, failedStage, knownReason, tokenSource = "", "", "", "", "", "", "", "", ""
+		command, projectId, orgId, analysisId, stage, failedStage, knownReason, tokenSource = "", "", "", "", "", "", "", ""
+		incrementalStep, changedFiles = "", ""
+		linterTime, firstLinterRun, linterRunning, linterTimeMissing, containerRunning = 0, time.Time{}, time.Time{},
+			false, false
 		baselineKnown, hasBaseline, analysisMode, analysisDone, analysisReason = false, false, "", false, ""
+		fixesStrategy = ""
 		events, senders, collected, startedAt = nil, nil, nil, time.Time{}
 		linter, setup = nil, nil
 		finishOnce = sync.Once{}
@@ -1552,4 +1658,236 @@ func TestConfigUnreadable(t *testing.T) {
 
 	assert.Equal(t, []event{{groupRun, configFailed, events[0].Time, map[string]any{"reason": ConfigParseFailed}}}, events)
 	assert.Equal(t, ReasonInvalidConfig, knownReason)
+}
+
+func TestAnalysisDurationIsTheLinterTime(t *testing.T) {
+	received := fakeFus(t)
+	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
+	LinterReady("QDJVM", "2025.3", true, false, "native")
+	finishAnalysis := StartAnalysis("scope", FixesNone)
+	ScopeResolved("scope", 40)
+	for range 2 {
+		linterRunFinished := LinterRun()
+		mu.Lock()
+		// the linter runs for 2 seconds
+		firstLinterRun, linterTime = firstLinterRun.Add(-time.Hour), linterTime+2*time.Second
+		mu.Unlock()
+		linterRunFinished()
+	}
+	finishAnalysis(0, "")
+	Finish(0, "")
+
+	report := <-received
+	analysis := lastEvent(report, analysisSucceeded)
+	assert.GreaterOrEqual(t, analysis["duration_ms"], float64(4000), "both runs of the diff")
+	assert.Less(t, analysis["duration_ms"], float64(60000), "not the setup")
+	assert.Equal(t, "10+", analysis["changed_files"])
+	assert.GreaterOrEqual(t, lastEvent(report, commandSucceeded)["setup_ms"], float64(0))
+}
+
+func TestEmptyDiffRunsNoLinter(t *testing.T) {
+	received := fakeFus(t)
+	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
+	LinterReady("QDJVM", "2025.3", true, false, "native")
+	finishAnalysis := StartAnalysis("scope", FixesNone)
+	ScopeResolved("scope", 0)
+	finishAnalysis(0, "")
+	Finish(0, "")
+
+	report := <-received
+	assert.EqualValues(t, 0, lastEvent(report, analysisSucceeded)["duration_ms"])
+	assert.Equal(t, "0", lastEvent(report, analysisSucceeded)["changed_files"])
+	assert.NotContains(t, lastEvent(report, commandSucceeded), "setup_ms", "the linter doesn't run")
+}
+
+func TestContainerTellsItsLinterTime(t *testing.T) {
+	for name, tc := range map[string]struct {
+		handovers []handover
+		duration  any
+	}{
+		"one commit": {[]handover{{AnalysisMs: new(int64(3000))}}, int64(3000)},
+		"full history": {
+			[]handover{{AnalysisMs: new(int64(3000))}, {AnalysisMs: new(int64(2000))}}, int64(5000),
+		},
+		// a linter image of an older release
+		"older image":      {[]handover{{}}, nil},
+		"no container run": {nil, int64(0)},
+		"one older image":  {[]handover{{AnalysisMs: new(int64(3000))}, {}}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reset(t)
+			enabled = true
+			LinterReady("QDJVM", "2025.3", true, false, "docker")
+			finishAnalysis := StartAnalysis("", FixesNone)
+			for _, h := range tc.handovers {
+				cacheDir := t.TempDir()
+				h.Allowed = true
+				handOver(filepath.Join(cacheDir, handoverName), h)
+				CollectFromContainer(cacheDir)
+			}
+			finishAnalysis(0, "")
+
+			assert.Equal(t, tc.duration, events[len(events)-1].Data["duration_ms"])
+		})
+	}
+}
+
+func TestContainerTellsWhenItsLinterStarted(t *testing.T) {
+	reset(t)
+	enabled = true
+	startedAt = time.Now().Add(-time.Minute)
+	cacheDir := t.TempDir()
+	handOver(filepath.Join(cacheDir, handoverName), handover{
+		Allowed: true, AnalysisMs: new(int64(1000)), LinterStartedAt: new(startedAt.Add(20 * time.Second).UnixMilli()),
+	})
+
+	CollectFromContainer(cacheDir)
+
+	assert.Equal(t, startedAt.Add(20*time.Second).UnixMilli(), firstLinterRun.UnixMilli())
+}
+
+func TestKilledContainerHasNoLinterTime(t *testing.T) {
+	reset(t)
+	enabled = true
+	LinterReady("QDJVM", "2025.3", true, false, "docker")
+	finishAnalysis := StartAnalysis("", FixesNone)
+
+	// the container is killed out of memory before it hands anything over
+	CollectFromContainer(t.TempDir())
+	finishAnalysis(137, ReasonOutOfMemory)
+
+	assert.NotContains(t, events[len(events)-1].Data, "duration_ms", "the linter ran for an unknown time")
+}
+
+func TestKilledContainerOfFullHistoryIsNoSuccess(t *testing.T) {
+	reset(t)
+	enabled = true
+	LinterReady("QDJVM", "2025.3", true, false, "docker")
+	finishAnalysis := StartAnalysis("full-history", FixesNone)
+	// the container of the first commit succeeds
+	cacheDir := t.TempDir()
+	handOver(filepath.Join(cacheDir, handoverName), handover{
+		Allowed: true, Reason: ReasonSuccess, AnalysisReason: ReasonSuccess, AnalysisMs: new(int64(3000)),
+	})
+	CollectFromContainer(cacheDir)
+	// the one of the second commit is killed before it hands anything over
+	CollectFromContainer(t.TempDir())
+	finishAnalysis(137, "")
+
+	last := events[len(events)-1]
+	assert.Equal(t, analysisFailed, last.Id, "not the success of the previous container")
+	assert.Equal(t, exitReason(137, ""), last.Data["reason"])
+	assert.NotContains(t, last.Data, "duration_ms")
+}
+
+func TestAnalysisTellsItsFixes(t *testing.T) {
+	for _, fixes := range []string{FixesNone, FixesApply, FixesCleanup} {
+		reset(t)
+		enabled = true
+		StartAnalysis("", fixes)(0, "")
+		assert.Equal(t, fixes, startedFixes())
+	}
+	reset(t)
+	enabled = true
+	StartAnalysis("", "unknown")(0, "")
+	assert.Equal(t, FixesNone, startedFixes(), "an unknown strategy is none")
+}
+
+// A Docker run doesn't read the configuration, its container tells the fixes of qodana.yaml.
+func TestContainerTellsItsFixes(t *testing.T) {
+	for name, tc := range map[string]struct {
+		handover handover
+		fixes    string
+	}{
+		"configured":   {handover{Allowed: true, FixesStrategy: FixesCleanup}, FixesCleanup},
+		"older image":  {handover{Allowed: true}, FixesApply},
+		"no container": {handover{}, FixesApply},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reset(t)
+			enabled = true
+			finishAnalysis := StartAnalysis("", FixesApply)
+			cacheDir := t.TempDir()
+			if name != "no container" {
+				handOver(filepath.Join(cacheDir, handoverName), tc.handover)
+			}
+			CollectFromContainer(cacheDir)
+			finishAnalysis(0, "")
+			assert.Equal(t, tc.fixes, startedFixes())
+		})
+	}
+}
+
+func TestContainerHandsItsFixesOver(t *testing.T) {
+	cacheDir := t.TempDir()
+	// the CLI in the container
+	fakeFus(t)
+	t.Setenv(handoverEnv, filepath.Join(cacheDir, handoverName))
+	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
+	StartAnalysis("", FixesCleanup)(0, "")
+	Finish(0, "")
+	// the CLI on the host
+	reset(t)
+	enabled = true
+	finishAnalysis := StartAnalysis("", FixesNone)
+
+	CollectFromContainer(cacheDir)
+	finishAnalysis(0, "")
+
+	assert.Equal(t, FixesCleanup, startedFixes())
+}
+
+func startedFixes() any {
+	for _, e := range events {
+		if e.Id == analysisStarted {
+			return e.Data["fixes_strategy"]
+		}
+	}
+	return nil
+}
+
+// An interrupted run, like a cancelled CI job, ends while the linter runs.
+func TestInterruptedLinterTellsItsTimeSoFar(t *testing.T) {
+	reset(t)
+	enabled = true
+	finishAnalysis := StartAnalysis("", FixesNone)
+	LinterRun()
+	linterRunning = linterRunning.Add(-3 * time.Second)
+
+	finishAnalysis(0, ReasonInterrupted)
+
+	assert.GreaterOrEqual(t, events[len(events)-1].Data["duration_ms"], int64(3000))
+}
+
+func TestInterruptedContainerHasNoLinterTime(t *testing.T) {
+	reset(t)
+	enabled = true
+	LinterReady("QDJVM", "2025.3", true, false, "docker")
+	finishAnalysis := StartAnalysis("", FixesNone)
+	ContainerStarted()
+
+	finishAnalysis(0, ReasonInterrupted)
+
+	assert.NotContains(t, events[len(events)-1].Data, "duration_ms", "the container didn't tell it")
+}
+
+func TestContainerHandsItsLinterTimeSoFarOver(t *testing.T) {
+	cacheDir := t.TempDir()
+	// the CLI in the container, stopped during the analysis
+	fakeFus(t)
+	t.Setenv(handoverEnv, filepath.Join(cacheDir, handoverName))
+	Start("scan", func() (string, string) { return testDevice, "" }, false, nil)
+	LinterRun()
+	linterRunning = linterRunning.Add(-2 * time.Second)
+	Finish(0, ReasonInterrupted)
+	// the CLI on the host
+	reset(t)
+	enabled = true
+	finishAnalysis := StartAnalysis("", FixesNone)
+	ContainerStarted()
+
+	CollectFromContainer(cacheDir)
+	finishAnalysis(0, "")
+
+	assert.GreaterOrEqual(t, events[len(events)-1].Data["duration_ms"], int64(2000))
 }

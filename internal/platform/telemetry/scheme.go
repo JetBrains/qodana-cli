@@ -48,44 +48,51 @@ const (
 // Events of the qd.cli.run funnel, in the order a successful native scan emits them: a command starts with its own
 // event, like scan.started. Each step has an event of its success and one of its failure, with the reason. The license
 // steps are unordered across modes: a third-party linter checks the license before it is ready, and a linter
-// container checks it during the analysis, so its license events are timestamped after analysis.started.
+// container checks it during the analysis, so its license events are timestamped after analysis.started. A diff run
+// adds the incremental events to the analysis ones.
 const (
 	// startedSuffix makes the started event of a command, like scan.started
-	startedSuffix      = ".started"
-	configResolved     = "config.resolved"
-	configFailed       = "config.failed"
-	linterSelected     = "linter.selected"
-	dockerReady        = "docker.ready"
-	dockerFailed       = "docker.failed"
-	linterReady        = "linter.ready"
-	linterFailed       = "linter.failed"
-	licenseObtained    = "license.obtained"
-	licenseRejected    = "license.rejected"
-	baselineFound      = "baseline.found"
-	baselineNone       = "baseline.none"
-	baselineFailed     = "baseline.failed"
-	analysisStarted    = "analysis.started"
-	gitPrepared        = "git.prepared"
-	gitFailed          = "git.failed"
-	bootstrapSucceeded = "bootstrap.succeeded"
-	bootstrapFailed    = "bootstrap.failed"
-	analysisSucceeded  = "analysis.succeeded"
-	analysisFailed     = "analysis.failed"
-	problemsFound      = "problems.found"
-	reportPublished    = "report.published"
-	publishFailed      = "report.publish_failed"
-	commandSucceeded   = "command.succeeded"
-	commandFailed      = "command.failed"
+	startedSuffix             = ".started"
+	configResolved            = "config.resolved"
+	configFailed              = "config.failed"
+	linterSelected            = "linter.selected"
+	dockerEngineSucceeded     = "docker.engine_succeeded"
+	dockerEngineFailed        = "docker.engine_failed"
+	linterSetupSucceeded      = "linter.setup_succeeded"
+	linterSetupFailed         = "linter.setup_failed"
+	licenseObtained           = "license.obtained"
+	licenseRejected           = "license.rejected"
+	baselineResolved          = "baseline.resolved"
+	baselineFailed            = "baseline.failed"
+	analysisStarted           = "analysis.started"
+	gitDiffSucceeded          = "git.diff_succeeded"
+	gitDiffFailed             = "git.diff_failed"
+	incrementalScopeResolved  = "incremental.scope_resolved"
+	incrementalScopeFailed    = "incremental.scope_failed"
+	incrementalCheckoutFailed = "incremental.checkout_failed"
+	incrementalScanFinished   = "incremental.scan_finished"
+	bootstrapSucceeded        = "bootstrap.succeeded"
+	bootstrapFailed           = "bootstrap.failed"
+	analysisSucceeded         = "analysis.succeeded"
+	analysisFailed            = "analysis.failed"
+	problemsFound             = "problems.found"
+	reportPublished           = "report.published"
+	publishFailed             = "report.publish_failed"
+	commandSucceeded          = "command.succeeded"
+	commandFailed             = "command.failed"
 	// the steps of qodana show and qodana contributors
 	reportShown         = "report.shown"
 	showFailed          = "report.show_failed"
 	contributorsCounted = "contributors.counted"
 )
 
-// commands are the ones that send statistics, each has its started event.
-var commands = []string{"init", "scan", "send", "show", "contributors"}
+// commands are the ones that send statistics, each has its started event. analysisCommands have an analysis id.
+var (
+	commands         = []string{"init", "scan", "send", "show", "contributors"}
+	analysisCommands = []string{"scan", "send"}
+)
 
-// How the linter is set up, the setup field of linter.ready.
+// How the linter is set up, the setup field of linter.setup_succeeded.
 const (
 	SetupNativeDownloaded   = "native_downloaded"
 	SetupNativeCached       = "native_cached"
@@ -97,40 +104,74 @@ const (
 	SetupThirdParty         = "third_party"
 )
 
-// The scan_mode of the analysis events: the whole project, a diff of commits, or every commit.
+// The scan_mode of the analysis events: the whole project, a diff of commits, or another one, like every commit.
 const (
 	scanFull        = "full"
 	scanIncremental = "incremental"
-	scanFullHistory = "full_history"
+	scanOther       = "other"
 )
 
-// ScenarioStartCommitMissing is the scenario of an incremental run whose start commit is missing, so it analyzes
-// the current state.
-const ScenarioStartCommitMissing = "start-commit-missing"
-
-// Results of the succeeded events: the threshold of problems is exceeded, or a diff has no changes.
+// The fixes_strategy of analysis.started: the linter applies no fixes, all its quick-fixes, or only its cleanup.
 const (
-	ReasonSuccess        = "success"
-	ReasonFailThreshold  = "fail_threshold"
-	ReasonEmptyChangeset = "empty_changeset"
+	FixesNone    = "none"
+	FixesApply   = "apply"
+	FixesCleanup = "cleanup"
 )
 
-var results = []string{ReasonSuccess, ReasonFailThreshold, ReasonEmptyChangeset}
+// The mode of the analysis events: a native linter, a Docker image this CLI spawns, or a Qodana image which is the
+// host of this CLI, started by someone else, like a CI template.
+const (
+	modeNative        = "native"
+	modeDockerSpawned = "docker_spawned"
+	modeDockerHost    = "docker_host"
+)
+
+// The reasons of git.diff_failed, which ends the run.
+const (
+	GitNotInstalled       = "git_not_installed"
+	GitNotRepository      = "not_git_repo"
+	GitStartCommitMissing = "start_commit_missing"
+	GitEndCommitMissing   = "end_commit_missing"
+)
+
+var gitReasons = []string{GitNotInstalled, GitNotRepository, GitStartCommitMissing, GitEndCommitMissing}
+
+// The steps of incremental.scan_finished: a diff analyzes two commits, and a reversed-scope one applies the fixes in a
+// third run, named as its fixes_strategy. A reversed-scope diff skips the second run when the new code has no
+// problems.
+const (
+	StepFirst   = "first"
+	StepSecond  = "second"
+	StepApply   = FixesApply
+	StepCleanup = FixesCleanup
+)
+
+// Results of the succeeded events: the threshold of problems is exceeded. A diff without changes is a success, see
+// the changed_files of incremental.scope_resolved.
+const (
+	ReasonSuccess       = "success"
+	ReasonFailThreshold = "fail_threshold"
+)
+
+var results = []string{ReasonSuccess, ReasonFailThreshold}
 
 // Reasons of the failed events of the steps.
 const (
-	// ReasonDockerUnavailable and the reasons below it are the ones of docker.failed
+	// ReasonDockerUnavailable and ReasonDockerNotLinux are the ones of docker.engine_failed
 	ReasonDockerUnavailable = "docker_unavailable"
 	ReasonDockerNotLinux    = "docker_not_linux"
-	ReasonPullFailed        = "docker_pull_failed"
-	// ReasonInstallFailed is told by command.failed after linter.failed
-	ReasonInstallFailed = "native_install_failed"
+	// ReasonLinterSetupFailed is told by command.failed after linter.setup_failed
+	ReasonLinterSetupFailed = "linter_setup_failed"
+	// ReasonScopeFailed and ReasonCheckoutFailed are told after incremental.scope_failed and checkout_failed
+	ReasonScopeFailed    = "scope_failed"
+	ReasonCheckoutFailed = "checkout_failed"
 	// ReasonReportMissing and ReasonServeFailed are the ones of report.show_failed
 	ReasonReportMissing = "report_missing"
 	ReasonServeFailed   = "serve_failed"
 )
 
-// Reasons of linter.failed: the native linter can't be installed. command.failed tells ReasonInstallFailed for each.
+// Reasons of linter.setup_failed: the native linter can't be installed, or the image can't be pulled. command.failed
+// tells ReasonLinterSetupFailed for each.
 const (
 	LinterNativeUnsupported   = "native_unsupported"
 	LinterFeedFailed          = "feed_failed"
@@ -140,6 +181,7 @@ const (
 	LinterChecksumFailed      = "checksum_failed"
 	LinterUnpackFailed        = "unpack_failed"
 	LinterDiskFull            = "disk_full"
+	LinterPullFailed          = "pull_failed"
 )
 
 // Reasons of config.failed. config-loader-cli merges the qodana.yaml of the project with its imports and the global
@@ -159,13 +201,13 @@ const (
 var (
 	linterReasons = []string{
 		LinterNativeUnsupported, LinterFeedFailed, LinterNoRelease, LinterPlatformUnsupported, LinterDownloadFailed,
-		LinterChecksumFailed, LinterUnpackFailed, LinterDiskFull,
+		LinterChecksumFailed, LinterUnpackFailed, LinterDiskFull, LinterPullFailed,
 	}
 	configReasons = []string{
 		ConfigFileMissing, ConfigGlobalMisconfigured, ConfigGlobalIdUnknown, ConfigImportMissing, ConfigProfileMissing,
 		ConfigLinterMismatch, ConfigLoaderFailed, ConfigParseFailed,
 	}
-	dockerReasons = []string{ReasonDockerUnavailable, ReasonDockerNotLinux, ReasonPullFailed}
+	dockerReasons = []string{ReasonDockerUnavailable, ReasonDockerNotLinux}
 	showReasons   = []string{ReasonReportMissing, ReasonServeFailed}
 	// noBaselineReasons are why the analysis has no baseline on purpose, failedBaselineReasons why it failed to get one
 	noBaselineReasons     = []string{"not_connected", "disabled", "empty"}
@@ -191,9 +233,11 @@ const (
 	ReasonSetupError         = "setup_error"
 	ReasonUnsupportedProject = "unsupported_project"
 	ReasonInvalidConfig      = "invalid_config"
-	ReasonGitMissing         = "git_missing"
-	ReasonBootstrapFailed    = "bootstrap_failed"
-	ReasonPluginsFailed      = "plugins_failed"
+	// ReasonInvalidOptions is of options which contradict each other, like --diff-end without --diff-start
+	ReasonInvalidOptions  = "invalid_options"
+	ReasonGitDiffFailed   = "git_diff_failed"
+	ReasonBootstrapFailed = "bootstrap_failed"
+	ReasonPluginsFailed   = "plugins_failed"
 )
 
 // analysisReasons are the reasons that can end an analysis, in a native run and in a linter container alike: of the
@@ -201,18 +245,18 @@ const (
 // report or an upload fails after the analysis. Another one is sent as other.
 var analysisReasons = []string{
 	ReasonLicenseExpired, ReasonTimeout, ReasonOutOfMemory, ReasonLinterError, ReasonInternalError, ReasonBaselineError,
-	ReasonLicenseRejected, ReasonInvalidConfig, ReasonGitMissing, ReasonBootstrapFailed, ReasonPluginsFailed,
-	ReasonDockerUnavailable, ReasonDockerNotLinux, ReasonPullFailed, ReasonFatal, ReasonInterrupted,
+	ReasonLicenseRejected, ReasonInvalidConfig, ReasonInvalidOptions, ReasonGitDiffFailed, ReasonBootstrapFailed,
+	ReasonPluginsFailed, ReasonDockerUnavailable, ReasonDockerNotLinux, ReasonLinterSetupFailed, ReasonScopeFailed,
+	ReasonCheckoutFailed, ReasonFatal, ReasonInterrupted,
 }
 
+// reasons are the ones of command.failed: of the analysis, and of the steps before and after it
 var reasons = append(
-	[]string{
-		ReasonLicenseExpired, ReasonTimeout, ReasonOutOfMemory, ReasonLinterError, ReasonInternalError,
-		ReasonLicenseRejected, ReasonNoFiles, ReasonCancelled, ReasonInterrupted, ReasonFatal, ReasonBaselineError,
-		ReasonUploadFailed, ReasonReportFailed, ReasonSetupError, ReasonUnsupportedProject, ReasonInvalidConfig,
-		ReasonGitMissing, ReasonBootstrapFailed, ReasonPluginsFailed,
-	},
-	append(append(slices.Clone(dockerReasons), ReasonInstallFailed), showReasons...)...,
+	slices.Clone(analysisReasons),
+	append([]string{
+		ReasonNoFiles, ReasonCancelled, ReasonUploadFailed, ReasonReportFailed, ReasonSetupError,
+		ReasonUnsupportedProject,
+	}, showReasons...)...,
 )
 
 // other is sent for a value outside its enum, which FUS would drop
@@ -279,6 +323,15 @@ var definition = &fus.Definition{
 		{
 			ID: groupRun, Version: groupVersion, Description: "Qodana CLI command run funnel",
 			Events: runEvents(
+				runEvent(gitDiffSucceeded, "Commits of an incremental or full-history analysis are in the "+
+					"repository, checked before the linter is set up. A Docker run checks them on the host and in "+
+					"the container"),
+				runEvent(gitDiffFailed, "Diff of an incremental or full-history analysis can't be made: the run "+
+					"fails before the linter is set up, command.failed tells git_diff_failed",
+					field("reason", "Why the diff can't be made: git_not_installed; not_git_repo; "+
+						"start_commit_missing or end_commit_missing, the commit isn't in the history, like in a "+
+						"shallow clone", fus.EnumExpr(gitReasons...)),
+				),
 				runEvent(configResolved, "Qodana configuration is loaded: the qodana.yaml of the project, a global "+
 					"configuration, both, or none. The linter reports the settings in qodana.usage.config",
 					configSourceField,
@@ -295,13 +348,27 @@ var definition = &fus.Definition{
 						"wrong type: the qodana.yaml of the project, an import or a global configuration",
 						fus.EnumExpr(append(slices.Clone(configReasons), other)...)),
 				),
-				runEvent(linterSelected, "Linter is selected for the project by qodana init",
+				withoutAnalysisId(runEvent(linterSelected, "Linter is selected for the project by qodana init",
 					field("linter", "Product code of the linter", fus.EnumExpr(linters...)),
 					field("mode", "Native linter or Docker image, absent for a linter name in qodana.yaml: qodana "+
 						"scan chooses its mode", fus.EnumExpr("native", "docker")),
 					boolField("preconfigured", "qodana.yaml of the project has the linter already"),
+				)),
+				runEvent(dockerEngineSucceeded, "Container engine of a Docker run is reachable and runs Linux: its "+
+					"limits, not the host ones, apply to the linter",
+					field("cpu_count", "CPUs of the engine, rounded down to a power of two", fus.EnumExpr(cpuCounts...)),
+					field("ram_gb", "Memory of the engine, rounded down to a power of two", fus.EnumExpr(memorySizes...)),
+					field("version", "Version of the engine", versionRule, fus.EnumExpr(other)),
 				),
-				runEvent(linterReady, "Linter is on the machine and chosen for the analysis",
+				runEvent(dockerEngineFailed, "Container engine of a Docker run can't run the linter: command.failed "+
+					"tells the reason. An image which can't be pulled is of linter.setup_failed",
+					field("linter", "Product code of the linter of the image", fus.EnumExpr(linters...)),
+					field("reason", "Why the engine can't run the linter: it is unreachable, or doesn't run Linux",
+						fus.EnumExpr(dockerReasons...)),
+				),
+				runEvent(linterSetupSucceeded, "Linter is on the machine and chosen for the analysis: a native one is "+
+					"installed, the image of a Docker run is pulled by the host. The CLI inside a Qodana image has the "+
+					"linter already",
 					append(slices.Clone(linterFields),
 						field("setup", "How the linter is set up: downloaded, cached or preinstalled native, the Docker "+
 							"image pulled, up to date, local after a failed pull, or not pulled with --skip-pull, or a "+
@@ -312,29 +379,19 @@ var definition = &fus.Definition{
 						field("download_ms", "Duration of the download or the pull, 0 without one", integerRule),
 					)...,
 				),
-				runEvent(linterFailed, "Native linter can't be installed: command.failed tells native_install_failed. "+
-					"Docker problems are of docker.failed",
+				runEvent(linterSetupFailed, "Linter can't be set up: the native one can't be installed, or the image of "+
+					"a Docker run can't be pulled. command.failed tells linter_setup_failed",
 					field("linter", "Product code of the linter", fus.EnumExpr(linters...)),
-					field("reason", "Why the linter can't be installed: native_unsupported, the linter has no native "+
+					field("reason", "Why the linter can't be set up: native_unsupported, the linter has no native "+
 						"mode; feed_failed, the release feed can't be read; no_release, the feed has no compatible "+
 						"release, see eap; platform_unsupported, the release has no download for this OS and CPU; "+
 						"download_failed, the archive can't be downloaded, see http_status; checksum_failed, the "+
 						"checksum can't be downloaded or doesn't match; unpack_failed, the archive can't be unpacked; "+
-						"disk_full, the disk is full during the install",
+						"disk_full, the disk is full during the install; pull_failed, the image can't be pulled and "+
+						"isn't on the machine",
 						fus.EnumExpr(append(slices.Clone(linterReasons), other)...)),
 					field("http_status", "HTTP status of a failed download, absent without an answer", integerRule),
 					boolField("eap", "The CLI looks for an EAP build of the linter"),
-				),
-				runEvent(dockerReady, "Container engine is reachable and runs Linux: its limits, not the host ones, "+
-					"apply to the linter",
-					field("cpu_count", "CPUs of the engine, rounded down to a power of two", fus.EnumExpr(cpuCounts...)),
-					field("ram_gb", "Memory of the engine, rounded down to a power of two", fus.EnumExpr(memorySizes...)),
-					field("version", "Version of the engine", versionRule, fus.EnumExpr(other)),
-				),
-				runEvent(dockerFailed, "Docker run of the linter can't start: the engine is unreachable, doesn't run "+
-					"Linux, or the image can't be pulled",
-					field("linter", "Product code of the linter of the image", fus.EnumExpr(linters...)),
-					field("reason", "Why the Docker run can't start", fus.EnumExpr(dockerReasons...)),
 				),
 				runEvent(licenseObtained, "License obtained",
 					tokenField,
@@ -350,17 +407,14 @@ var definition = &fus.Definition{
 					)),
 					tokenField,
 				),
-				runEvent(baselineFound, "Baseline the analysis compares its results with is found by the CLI: a local "+
-					"file, or the one of Qodana Cloud for a third-party linter. An IDE linter downloads its cloud baseline "+
-					"itself and reports it in qodana.usage.cloud.baseline.resolved, joined by the analysis id",
-					field("source", "Kind of the baseline, cloud only for a third-party linter",
-						fus.EnumExpr("local", "cloud")),
-					requestField,
-				),
-				runEvent(baselineNone, "Analysis runs without a baseline on purpose: no Qodana Cloud and no baseline "+
-					"file, or the cloud baseline of the project is turned off or empty",
-					field("reason", "Why the analysis runs without a baseline: not_connected without Qodana Cloud, "+
-						"disabled or empty for the cloud baseline", fus.EnumExpr(noBaselineReasons...)),
+				runEvent(baselineResolved, "Baseline the analysis compares its results with is resolved by the CLI: a "+
+					"local file, the one of Qodana Cloud for a third-party linter, or none on purpose. An IDE linter "+
+					"downloads its cloud baseline itself and reports it in qodana.usage.cloud.baseline.resolved, joined "+
+					"by the analysis id",
+					field("source", "Kind of the baseline, cloud only for a third-party linter, none without one",
+						fus.EnumExpr("local", "cloud", "none")),
+					field("reason", "Why the analysis runs without a baseline, only for none: not_connected without "+
+						"Qodana Cloud, disabled or empty for the cloud baseline", fus.EnumExpr(noBaselineReasons...)),
 					requestField,
 				),
 				runEvent(baselineFailed, "Baseline can't be used: the file is missing, or the one of Qodana Cloud "+
@@ -370,15 +424,28 @@ var definition = &fus.Definition{
 					field("http_status", "HTTP status of a failed Qodana Cloud request", integerRule),
 					requestField,
 				),
-				runEvent(analysisStarted, "Analysis started: an incremental one checks its start commit in "+
-					"git.prepared, then checks out the commits it analyzes", scanModeField),
-				runEvent(gitPrepared, "Start commit of an incremental or full-history analysis is checked, before "+
-					"the commits are checked out",
-					field("start_commit", "The start commit is in the repository, or missing: the analysis runs on "+
-						"the current state", fus.EnumExpr("found", "missing")),
+				runEvent(analysisStarted, "Analysis started: an incremental one reports its steps in the "+
+					"incremental events", scanModeField, fixesStrategyField),
+				runEvent(incrementalScopeResolved, "Files changed between the commits of an incremental analysis are "+
+					"known: a diff without changes analyzes nothing",
+					field("scenario", "The start commit is analyzed first, or the end commit: reversed-scope skips the "+
+						"second analysis when the new code has no problems", fus.EnumExpr("scope", "reversed-scope")),
+					field("changed_files", "Files changed between the commits, by order of magnitude",
+						fus.EnumExpr(buckets...)),
 				),
-				runEvent(gitFailed, "git is needed by the analysis and is not installed: command.failed tells git_missing"),
-				runEvent(bootstrapSucceeded, "bootstrap command of qodana.yaml ran before the analysis",
+				runEvent(incrementalScopeFailed, "Files changed between the commits of an incremental analysis can't be "+
+					"told, git can't compare the commits which git.diff_succeeded found: command.failed tells "+
+					"scope_failed"),
+				runEvent(incrementalCheckoutFailed, "Commit of a step of an incremental analysis can't be checked out: "+
+					"command.failed tells checkout_failed", stepField),
+				runEvent(incrementalScanFinished, "Step of an incremental analysis is done: it checks out its commit, "+
+					"runs the bootstrap command and analyzes the commit",
+					stepField,
+					field("exit_code", "Exit code of the analysis of the step", exitCodeRules...),
+					field("duration_ms", "Duration of the step", integerRule),
+				),
+				runEvent(bootstrapSucceeded, "bootstrap command of qodana.yaml ran before the analysis. A run without a "+
+					"bootstrap command has no bootstrap events",
 					field("duration_ms", "Duration of the bootstrap command", integerRule),
 				),
 				runEvent(bootstrapFailed, "bootstrap command of qodana.yaml failed",
@@ -390,7 +457,10 @@ var definition = &fus.Definition{
 				),
 				runEvent(analysisFailed, "Analysis failed, also when the CLI exits during it",
 					append(slices.Clone(analysisFields), field("reason", "Why the analysis failed: interrupted comes "+
-						"with exit_code 0, the CLI exits with 0 when it is interrupted",
+						"with exit_code 0, the CLI exits with 0 when it is interrupted. A Docker run checks its engine "+
+						"and pulls its image in the analysis, a native one installs its linter before: "+
+						"docker_unavailable, docker_not_linux and linter_setup_failed are of Docker runs, leave them out "+
+						"to compare the modes",
 						fus.EnumExpr(append(slices.Clone(analysisReasons), other)...)))...),
 				runEvent(problemsFound, "Problems of the report and their baseline states, by order of magnitude, "+
 					"and whether the analysis applied its baseline",
@@ -407,23 +477,23 @@ var definition = &fus.Definition{
 					"which has no project_id, publishes nothing"),
 				runEvent(publishFailed, "Report can't be uploaded to Qodana Cloud. A full-history Docker run uploads the "+
 					"report of each commit, so it can have both report.published and report.publish_failed"),
-				runEvent(reportShown, "Report is shown by qodana show",
+				withoutAnalysisId(runEvent(reportShown, "Report is shown by qodana show",
 					field("target", "The report of Qodana Cloud, the local one served, or the results directory",
 						fus.EnumExpr("cloud", "local", "dir")),
-				),
-				runEvent(showFailed, "Report can't be shown by qodana show",
+				)),
+				withoutAnalysisId(runEvent(showFailed, "Report can't be shown by qodana show",
 					field("reason", "Why the report can't be shown", fus.EnumExpr(showReasons...)),
-				),
-				runEvent(contributorsCounted, "Active contributors are counted by qodana contributors",
+				)),
+				withoutAnalysisId(runEvent(contributorsCounted, "Active contributors are counted by qodana contributors",
 					field("contributors", "Active contributors, by order of magnitude", fus.EnumExpr(buckets...)),
 					field("project_dirs", "Project directories given with --project-dir, by order of magnitude",
 						fus.EnumExpr(buckets...)),
 					field("days", "Period the contributors are active in", integerRule),
-				),
+				)),
 				runEvent(commandSucceeded, "Command succeeded", append(slices.Clone(finishFields), resultField)...),
 				runEvent(commandFailed, "Command failed",
-					append(slices.Clone(finishFields), field("reason", "Why the command failed: interrupted comes with "+
-						"exit_code 0, the CLI exits with 0 when it is interrupted", fus.EnumExpr(reasons...)))...,
+					append(slices.Clone(finishFields), stageField, field("reason", "Why the command failed: interrupted "+
+						"comes with exit_code 0, the CLI exits with 0 when it is interrupted", fus.EnumExpr(reasons...)))...,
 				),
 			),
 		},
@@ -469,45 +539,58 @@ var (
 		boolField("paid", "The linter requires a license"),
 		boolField("eap", "The linter is an EAP build"),
 	}
-	scanModeField = field("scan_mode", "The analysis runs on the whole project, on a diff of commits, or on every commit",
-		fus.EnumExpr(scanFull, scanIncremental, scanFullHistory))
+	scanModeField = field("scan_mode", "The analysis runs on the whole project, on a diff of commits, or another way: "+
+		"other is a full-history run, which analyzes every commit", fus.EnumExpr(scanFull, scanIncremental, scanOther))
+	fixesStrategyField = field("fixes_strategy", "Fixes the linter applies, by --apply-fixes, --cleanup or "+
+		"fixesStrategy of qodana.yaml: none for a linter without fixes. A reversed-scope diff applies only the ones "+
+		"of the options, in its third step", fus.EnumExpr(FixesNone, FixesApply, FixesCleanup))
+	stepField = field("step", "Step of an incremental analysis: the first or the second analyzed commit, or the third "+
+		"run of a reversed-scope diff applying the fixes, named as fixes_strategy of analysis.started: apply or "+
+		"cleanup", fus.EnumExpr(StepFirst, StepSecond, StepApply, StepCleanup))
 	analysisFields = []fus.FieldDefinition{
-		field("linter", "Product code of the linter, as linter.ready tells it", fus.EnumExpr(linters...)),
-		field("mode", "Native linter, Docker image this CLI starts, third-party linter, or container: the CLI runs "+
-			"inside a Qodana image", fus.EnumExpr("native", "docker", "third_party", "container")),
+		field("linter", "Product code of the linter, as linter.setup_succeeded tells it", fus.EnumExpr(linters...)),
+		field("mode", "Where the linter runs: native, on the machine of the CLI; docker_spawned, in a Qodana image "+
+			"this CLI starts, which hands its events over; docker_host, the CLI itself runs in a Qodana image someone "+
+			"else started, like a CI template. A third-party linter is told by its product code. A Qodana image which a "+
+			"CLI of an older release starts is docker_host too, without the events of that CLI: the engine, the pull",
+			fus.EnumExpr(modeNative, modeDockerSpawned, modeDockerHost)),
 		field("exit_code", "Exit code of the analysis: a success can come with a non-zero one, over the fail threshold "+
 			"or when a linter container can't write the report", exitCodeRules...),
-		field("duration_ms", "Duration of the analysis. A Docker one includes the pull of the image, see the "+
-			"download_ms of linter.ready, and the start of the container", integerRule),
+		field("duration_ms", "Time the linter runs, summed over its runs: a diff or a full-history analysis runs it "+
+			"several times, an interrupted one until the interruption. 0 when it doesn't run, like for a diff without "+
+			"changes. Absent when a Docker run doesn't know it: the Qodana image is of an older release, or the run is "+
+			"interrupted or killed with its container", integerRule),
 		scanModeField,
-		field("scenario", "Diff of an incremental analysis: the start commit first, the end commit first, or the "+
-			"current state because the start commit is missing", fus.EnumExpr(
-			"scope", "reversed-scope", ScenarioStartCommitMissing,
-		)),
+		field("changed_files", "Files changed between the commits of an incremental analysis, by order of magnitude, "+
+			"as incremental.scope_resolved tells them: 0 for a diff without changes", fus.EnumExpr(buckets...)),
 	}
 	finishFields = []fus.FieldDefinition{
 		commandField,
 		field("exit_code", "Exit code of the command: a success can come with a non-zero one, over the fail threshold",
 			exitCodeRules...),
-		field("stage", "Last funnel step the command reached", fus.EnumExpr(append(
-			startedEvents(),
-			configResolved, configFailed, linterSelected, dockerReady, dockerFailed, linterReady, linterFailed,
-			licenseObtained, licenseRejected,
-			baselineFound, baselineNone, baselineFailed, analysisStarted, gitPrepared, gitFailed, bootstrapSucceeded,
-			bootstrapFailed, analysisSucceeded, analysisFailed, problemsFound, reportPublished, publishFailed,
-			reportShown, showFailed, contributorsCounted,
-		)...)),
 		field("duration_ms", "Duration of the command", integerRule),
+		field("setup_ms", "Time from the start of the command to the first run of the linter: the download or the "+
+			"pull, the license, the configuration, the plugins and the bootstrap. Absent when the linter doesn't run, "+
+			"and for a Docker run of a Qodana image of an older release", integerRule),
 	}
+	// stageField is of command.failed only: a command which succeeds reaches its last step
+	stageField = field("stage", "Last funnel step the command reached", fus.EnumExpr(append(
+		startedEvents(),
+		gitDiffSucceeded, gitDiffFailed, configResolved, configFailed, linterSelected, dockerEngineSucceeded,
+		dockerEngineFailed, linterSetupSucceeded, linterSetupFailed, licenseObtained, licenseRejected, baselineResolved,
+		baselineFailed, analysisStarted, incrementalScopeResolved, incrementalScopeFailed, incrementalCheckoutFailed,
+		incrementalScanFinished, bootstrapSucceeded, bootstrapFailed, analysisSucceeded, analysisFailed, problemsFound,
+		reportPublished, publishFailed, reportShown, showFailed, contributorsCounted,
+	)...))
 )
 
 // resultField is the result of the succeeded events: fail_threshold is a success, the tool worked, though the CLI
 // exits with a non-zero code.
-var resultField = field("result", "Result: success, fail_threshold, a success though the CLI exits with a non-zero "+
-	"code as the problems exceed the threshold, or empty_changeset, a diff without changes", fus.EnumExpr(results...))
+var resultField = field("result", "Result: success, or fail_threshold, a success though the CLI exits with a "+
+	"non-zero code as the problems exceed the threshold. A diff without changes is a success", fus.EnumExpr(results...))
 
 // tokenField tells where the Qodana Cloud token of the license comes from.
-var tokenField = field("token", "Where the Qodana Cloud token comes from: env is QODANA_TOKEN, org_token one "+
+var tokenField = field("token_source", "Where the Qodana Cloud token comes from: env is QODANA_TOKEN, org_token one "+
 	"exchanged for the organization token, keychain the one qodana login saved, prompt the one the user typed",
 	fus.EnumExpr("env", "org_token", "keychain", "prompt"))
 
@@ -529,7 +612,11 @@ func runEvents(steps ...fus.EventDefinition) []fus.EventDefinition {
 			boolField("interactive", "The CLI runs in an interactive terminal"),
 			field("ci", "CI system the CLI runs on, none outside CI", fus.EnumExpr(append(ciNames, "none", other)...)),
 		}
-		events = append(events, runEvent(command+startedSuffix, "qodana "+command+" started", fields...))
+		started := runEvent(command+startedSuffix, "qodana "+command+" started", fields...)
+		if !slices.Contains(analysisCommands, command) {
+			started = withoutAnalysisId(started)
+		}
+		events = append(events, started)
 	}
 	return append(events, steps...)
 }
@@ -543,9 +630,19 @@ func runEvent(id string, description string, fields ...fus.FieldDefinition) fus.
 		field("org_id", "Qodana Cloud organization id hash, as Qodana Cloud sends it", fus.RegexpExpr(orgIdPattern)),
 		// linters from 2027.1 send it as system_qdcld_analysis_id: it joins the events of the CLI with the ones of its
 		// linters. Older linters don't send it, their events join by the device, the project and the time.
-		field("analysis_id", "Analysis id of the scan, which the linter gets too", fus.RegexpExpr(analysisIdPattern)),
+		field("analysis_id", "Analysis id of the scan, which the linter gets too. qodana send tells the one of the "+
+			"report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party "+
+			"linter has another id, its send isn't joined",
+			fus.RegexpExpr(analysisIdPattern)),
 	}
 	return fus.EventDefinition{ID: id, Description: description, Fields: append(common, fields...)}
+}
+
+// withoutAnalysisId removes the analysis id from an event of a command without an analysis, like qodana show.
+func withoutAnalysisId(e fus.EventDefinition) fus.EventDefinition {
+	isAnalysisId := func(f fus.FieldDefinition) bool { return f.Path == "analysis_id" }
+	e.Fields = slices.DeleteFunc(slices.Clone(e.Fields), isAnalysisId)
+	return e
 }
 
 func field(path string, description string, rules ...string) fus.FieldDefinition {

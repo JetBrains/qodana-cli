@@ -140,8 +140,11 @@ func RunThirdPartyLinterAnalysis(
 	logOs(eventsCh, linterInfo, projectIdHash, analysisId)
 	logProjectOpen(eventsCh, linterInfo, projectIdHash, analysisId)
 
-	finishAnalysis := telemetry.StartAnalysis("")
-	if err = linter.RunAnalysis(context); err != nil {
+	finishAnalysis := telemetry.StartAnalysis("", telemetry.FixesNone)
+	linterRunFinished := telemetry.LinterRun()
+	err = linter.RunAnalysis(context)
+	linterRunFinished()
+	if err != nil {
 		finishAnalysis(1, "")
 		msg.ErrorMessage(err.Error())
 		return 1, err

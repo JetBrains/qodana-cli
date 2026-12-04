@@ -24,6 +24,7 @@ import (
 
 	"github.com/JetBrains/qodana-cli/internal/platform/product"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdyaml"
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -552,4 +553,66 @@ func TestContext_FixesOption(t *testing.T) {
 			assert.Equal(t, tc.fixes, tc.builder.Build().FixesOption())
 		})
 	}
+}
+
+func TestContext_AppliedFixesStrategy(t *testing.T) {
+	jvm, community := product.JvmLinter.NativeAnalyzer(), product.JvmCommunityLinter.NativeAnalyzer()
+	for name, tc := range map[string]struct {
+		builder  ContextBuilder
+		strategy string
+	}{
+		"none":              {ContextBuilder{Analyser: jvm}, "none"},
+		"apply-fixes":       {ContextBuilder{Analyser: jvm, ApplyFixes: true}, "apply"},
+		"cleanup":           {ContextBuilder{Analyser: jvm, Cleanup: true}, "cleanup"},
+		"deprecated option": {ContextBuilder{Analyser: jvm, FixesStrategy: "CLEANUP"}, "cleanup"},
+		"qodana.yaml":       {ContextBuilder{Analyser: jvm, QodanaYamlConfig: yamlFixes("apply")}, "apply"},
+		"option over yaml": {
+			ContextBuilder{Analyser: jvm, Cleanup: true, QodanaYamlConfig: yamlFixes("apply")}, "cleanup",
+		},
+		// the linter is given none, which overrides qodana.yaml
+		"none over yaml": {
+			ContextBuilder{Analyser: jvm, FixesStrategy: "none", QodanaYamlConfig: yamlFixes("apply")}, "none",
+		},
+		// the linter isn't given an unknown value, it reads qodana.yaml
+		"unknown option": {
+			ContextBuilder{Analyser: jvm, FixesStrategy: "aply", QodanaYamlConfig: yamlFixes("cleanup")}, "cleanup",
+		},
+		"unknown in yaml":     {ContextBuilder{Analyser: jvm, QodanaYamlConfig: yamlFixes("all")}, "none"},
+		"linter without them": {ContextBuilder{Analyser: community, ApplyFixes: true}, "none"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.strategy, tc.builder.Build().AppliedFixesStrategy(RunScenarioDefault))
+		})
+	}
+}
+
+// A reversed-scope diff applies the fixes of the options only, in its third step.
+func TestContext_AppliedFixesStrategyOfReversedScope(t *testing.T) {
+	jvm := product.JvmLinter.NativeAnalyzer()
+	for name, tc := range map[string]struct {
+		builder  ContextBuilder
+		strategy string
+	}{
+		"apply-fixes":       {ContextBuilder{Analyser: jvm, ApplyFixes: true}, "apply"},
+		"cleanup":           {ContextBuilder{Analyser: jvm, Cleanup: true}, "cleanup"},
+		"deprecated option": {ContextBuilder{Analyser: jvm, FixesStrategy: "apply"}, "none"},
+		"qodana.yaml":       {ContextBuilder{Analyser: jvm, QodanaYamlConfig: yamlFixes("apply")}, "none"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.strategy, tc.builder.Build().AppliedFixesStrategy(RunScenarioReversedScoped))
+		})
+	}
+}
+
+func yamlFixes(strategy string) QodanaYamlConfig {
+	return QodanaYamlConfig{FixesStrategy: strategy}
+}
+
+// The statistics tell the fixes of the linter and name the fixes step of a diff with them.
+func TestFixesAreTheOnesOfTheStatistics(t *testing.T) {
+	assert.Equal(
+		t,
+		[]string{telemetry.FixesNone, telemetry.FixesApply, telemetry.FixesCleanup},
+		[]string{FixesNone, FixesApply, FixesCleanup},
+	)
 }

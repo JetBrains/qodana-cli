@@ -45,7 +45,6 @@ If you are using other Qodana Cloud instance than https://qodana.cloud/, overrid
 		),
 		Run: func(cmd *cobra.Command, args []string) {
 			platform.StartStatistics("send", cliOptions.ProjectDir, cliOptions.NoStatistics, nil)
-			telemetry.SetAnalysisId(cliOptions.AnalysisId)
 			tokenloader.InitializeQodanaGlobalEnv(qdenv.EmptyEnvProvider())
 
 			commonCtx := commoncontext.Compute(
@@ -62,6 +61,13 @@ If you are using other Qodana Cloud instance than https://qodana.cloud/, overrid
 				"",
 				cliOptions.ConfigName,
 			)
+
+			// the run is the one of its scan, joined by the analysis id of the report, unless one is given
+			analysisId := cliOptions.AnalysisId
+			if guid := platform.ReportGuid(commonCtx.ResultsDir); guid != "" && !cmd.Flags().Changed("analysis-id") {
+				analysisId = guid
+			}
+			telemetry.SetAnalysisId(analysisId)
 
 			publisher := platform.Publisher{
 				ResultsDir: commonCtx.ResultsDir,

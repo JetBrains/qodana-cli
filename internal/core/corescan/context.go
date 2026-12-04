@@ -128,6 +128,8 @@ type QodanaYamlConfig struct {
 	Properties map[string]string // values are in -Dproperty.name -> value format
 	DotNet     qdyaml.DotNet
 	AirGapped  bool
+	// FixesStrategy is the fixesStrategy of qodana.yaml, which the linter reads itself
+	FixesStrategy string
 }
 
 func YamlConfig(yaml qdyaml.QodanaYaml) QodanaYamlConfig {
@@ -137,6 +139,8 @@ func YamlConfig(yaml qdyaml.QodanaYaml) QodanaYamlConfig {
 		Properties: normalizeYamlProperties(yaml.Properties),
 		DotNet:     yaml.DotNet,
 		AirGapped:  yaml.AirGapped,
+		// the linter reads it itself
+		FixesStrategy: yaml.FixesStrategy,
 	}
 }
 
@@ -208,6 +212,25 @@ func (c Context) FixesOption() string {
 		return FixesNone
 	}
 	return ""
+}
+
+// AppliedFixesStrategy returns the fixes the linter applies in runScenario, as telemetry tells them: the ones of
+// FixesOption, or of qodana.yaml. A reversed-scope diff applies only the ones of --apply-fixes and --cleanup, in its
+// third step.
+func (c Context) AppliedFixesStrategy(runScenario RunScenario) string {
+	fixes := c.FixesOption()
+	switch {
+	case c.analyser == nil || !c.analyser.GetLinter().SupportFixes:
+		return FixesNone
+	case runScenario == RunScenarioReversedScoped && !c.applyFixes && !c.cleanup:
+		return FixesNone
+	case fixes == "":
+		fixes = strings.ToLower(c.qodanaYamlConfig.FixesStrategy)
+	}
+	if fixes != FixesApply && fixes != FixesCleanup {
+		return FixesNone
+	}
+	return fixes
 }
 func (c Context) NoStatistics() bool           { return c.noStatistics }
 func (c Context) AirGapped() bool              { return c.airGapped }

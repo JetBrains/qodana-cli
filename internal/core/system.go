@@ -125,6 +125,12 @@ func IsHomeDirectory(path string) bool {
 	return fs.SameFile(path, home)
 }
 
+// isRepository tells whether dir is in a git repository: a diff without its commits tells why.
+func isRepository(dir string, logDir string) bool {
+	_, err := git.Root(dir, logDir)
+	return err == nil
+}
+
 // RunAnalysis runs the linter with the given options.
 func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	log.Debug("Running analysis with options")
@@ -169,13 +175,16 @@ func CheckDiffRun(commonCtx commoncontext.Context, o platformcmd.CliOptions) err
 		return nil
 	}
 	if !utils.IsInstalled("git") {
+		telemetry.GitDiffFailed(telemetry.GitNotInstalled)
 		return errors.New("cannot use git related functionality without a git executable")
 	}
 	start, err := corescan.StartHash(commit, o.DiffStart)
 	if err != nil {
+		telemetry.Fail(telemetry.ReasonInvalidOptions)
 		return err
 	}
 	if start == "" {
+		telemetry.Fail(telemetry.ReasonInvalidOptions)
 		if o.FullHistory {
 			return errors.New("--full-history needs --commit to start from; to go through the whole history, " +
 				"fetch it in full (no shallow clone) and pass its first commit: " +
@@ -188,11 +197,20 @@ func CheckDiffRun(commonCtx commoncontext.Context, o platformcmd.CliOptions) err
 	if !o.FullHistory {
 		refs = append(refs, o.DiffEnd) // an empty --diff-end is the current commit
 	}
-	for _, ref := range refs {
+	for i, ref := range refs {
 		if ref != "" && !git.RevisionExists(commonCtx.RepositoryRoot, ref, commonCtx.LogDir()) {
+			switch {
+			case !isRepository(commonCtx.RepositoryRoot, commonCtx.LogDir()):
+				telemetry.GitDiffFailed(telemetry.GitNotRepository)
+			case i == 0:
+				telemetry.GitDiffFailed(telemetry.GitStartCommitMissing)
+			default:
+				telemetry.GitDiffFailed(telemetry.GitEndCommitMissing)
+			}
 			return errors.New(missingCommitMessage(ref))
 		}
 	}
+	telemetry.GitDiffSucceeded()
 	return nil
 }
 

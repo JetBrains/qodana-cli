@@ -136,9 +136,8 @@ But you can always override qodana.yaml options with the following command-line 
 				scanContext.ProjectDir(),
 				scanContext.QodanaUploadToken() != "",
 			)
-			finishAnalysis := telemetry.StartAnalysis(
-				scanContext.RequestedRunScenario(scanContext.Commit() != "" || scanContext.DiffStart() != ""),
-			)
+			runScenario := scanContext.RequestedRunScenario(scanContext.Commit() != "" || scanContext.DiffStart() != "")
+			finishAnalysis := telemetry.StartAnalysis(runScenario, scanContext.AppliedFixesStrategy(runScenario))
 			exitCode := core.RunAnalysis(ctx, scanContext)
 			finishAnalysis(statisticsExit(exitCode, scanContext))
 			if qdenv.IsContainer() {
@@ -219,7 +218,8 @@ func statisticsExit(exitCode int, c corescan.Context) (int, string) {
 	case exitcodes.QodanaTimeoutExitCodePlaceholder:
 		return c.AnalysisTimeoutExitCode(), telemetry.ReasonTimeout
 	case exitcodes.QodanaEmptyChangesetExitCodePlaceholder:
-		return exitcodes.QodanaSuccessExitCode, telemetry.ReasonEmptyChangeset
+		// a success: incremental.scope_resolved tells that the diff has no changes
+		return exitcodes.QodanaSuccessExitCode, ""
 	}
 	return exitCode, ""
 }

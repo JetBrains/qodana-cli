@@ -27,6 +27,7 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/platform/thirdpartyscan"
 	"github.com/JetBrains/qodana-cli/internal/sarif"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMergeSarifReports(t *testing.T) {
@@ -548,4 +549,16 @@ func TestGetRuleDescription(t *testing.T) {
 		desc := getRuleDescription(emptyReport, "TEST001")
 		assert.Empty(t, desc)
 	})
+}
+
+func TestReportGuid(t *testing.T) {
+	resultsDir := t.TempDir()
+	assert.Empty(t, ReportGuid(resultsDir), "no report")
+
+	short := `{"runs": [{"automationDetails": {"guid": "4e0f1ac2-5d7b-4c1e-9a33-2b6f0c8d9e17"}}]}`
+	require.NoError(t, os.WriteFile(GetShortSarifPath(resultsDir), []byte(short), 0o644))
+	assert.Equal(t, "4e0f1ac2-5d7b-4c1e-9a33-2b6f0c8d9e17", ReportGuid(resultsDir))
+
+	require.NoError(t, os.WriteFile(GetShortSarifPath(resultsDir), []byte(`{"runs": [{}]}`), 0o644))
+	assert.Empty(t, ReportGuid(resultsDir), "a report without automation details")
 }

@@ -297,6 +297,16 @@ func mergeReports(ch <-chan *sarif.Report) (*sarif.Report, error) {
 	return finalReport, nil
 }
 
+// ReportGuid returns automationDetails.guid of the report in resultsDir, which its linter got as the analysis id, or
+// an empty string: the short report has it without the problems.
+func ReportGuid(resultsDir string) string {
+	report, err := ReadReport(GetShortSarifPath(resultsDir))
+	if err != nil || len(report.Runs) == 0 || report.Runs[0].AutomationDetails == nil {
+		return ""
+	}
+	return report.Runs[0].AutomationDetails.Guid
+}
+
 func RunGUID() string {
 	runGUID := os.Getenv("QODANA_AUTOMATION_GUID")
 	if runGUID == "" {

@@ -33,6 +33,7 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/platform/product"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdcontainer"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
 	"github.com/JetBrains/qodana-cli/internal/platform/utils"
 	"github.com/JetBrains/qodana-cli/internal/sarif"
 
@@ -82,6 +83,7 @@ func getInvocationProperties(resultsDir string) *sarif.PropertyBag {
 
 func runQodanaLocal(c corescan.Context) (int, error) {
 	args := PrepareIdeRunCommand(c)
+	linterRunFinished := telemetry.LinterRun()
 	ideProcess, err := exec.ExecWithTimeout(
 		".",
 		os.Stdout, os.Stderr,
@@ -89,6 +91,7 @@ func runQodanaLocal(c corescan.Context) (int, error) {
 		exitcodes.QodanaTimeoutExitCodePlaceholder,
 		args[0], args[1:]...,
 	)
+	linterRunFinished()
 	res := getIdeExitCode(c.ResultsDir(), ideProcess)
 	if res > exitcodes.QodanaSuccessExitCode && res != exitcodes.QodanaFailThresholdExitCode {
 		postAnalysis(c)
