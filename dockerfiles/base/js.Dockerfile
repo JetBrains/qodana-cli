@@ -2,9 +2,9 @@ ARG NODE_TAG="26-debian13-dev@sha256:2d3072ac40464edf4a088e5eda3be5a2fe270c429da
 FROM dhi.io/node:$NODE_TAG
 
 # renovate: datasource=npm depName=eslint
-ENV ESLINT_VERSION="10.15.0"
+ENV ESLINT_VERSION="10.16.0"
 # renovate: datasource=npm depName=pnpm
-ENV PNPM_VERSION="12.23.0"
+ENV PNPM_VERSION="12.24.0"
 
 ENV HOME="/root" \
     LC_ALL="en_US.UTF-8" \
