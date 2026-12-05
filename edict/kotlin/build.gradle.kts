@@ -35,7 +35,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("io.modelcontextprotocol:kotlin-sdk-server:0.16.0")
-    implementation("io.ktor:ktor-server-cio:3.6.1")
+    implementation("io.ktor:ktor-server-cio:3.6.2")
     implementation("ai.djl:api:0.40.0")
     implementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
 }
