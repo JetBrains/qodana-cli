@@ -21,14 +21,20 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/JetBrains/qodana-cli/internal/core/corescan"
 	"github.com/JetBrains/qodana-cli/internal/platform"
+	platformcmd "github.com/JetBrains/qodana-cli/internal/platform/cmd"
+	"github.com/JetBrains/qodana-cli/internal/platform/commoncontext"
+	"github.com/JetBrains/qodana-cli/internal/platform/git"
 	"github.com/JetBrains/qodana-cli/internal/platform/product"
+	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type MockAnalysisRunner struct {
@@ -563,4 +569,75 @@ func TestGetLatestVersion(t *testing.T) {
 
 	version := getLatestVersion()
 	assert.Equal(t, "2025.1.5", version)
+}
+
+func TestCheckDiffRun(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	origin := git.NewGitRepo(t)
+	origin.WriteFile("file.txt", "first")
+	first := origin.CommitAll("first")
+	origin.WriteFile("file.txt", "second")
+	second := origin.CommitAll("second")
+	shallow := origin.CloneShallow().Dir() // has only the second commit
+	full := origin.Clone().Dir()
+
+	// keep git from finding a repository above the temp dir
+	notRepository := t.TempDir()
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(notRepository))
+
+	native := &product.PathNativeAnalyzer{Path: "smth"}
+	container := product.JvmLinter.DockerAnalyzer()
+	const unknown = "0123456789abcdef0123456789abcdef01234567"
+	tests := map[string]struct {
+		analyzer  product.Analyzer
+		root      string
+		options   platformcmd.CliOptions
+		wantError string
+	}{
+		"no diff":                         {native, notRepository, platformcmd.CliOptions{}, ""},
+		"diff-start in a shallow clone":   {native, shallow, platformcmd.CliOptions{DiffStart: first}, first},
+		"commit in a shallow clone":       {native, shallow, platformcmd.CliOptions{Commit: first}, first},
+		"CI commit in a shallow clone":    {native, shallow, platformcmd.CliOptions{Commit: "CI" + first}, first},
+		"head commit in a shallow clone":  {native, shallow, platformcmd.CliOptions{DiffStart: second}, ""},
+		"diff-start in a full clone":      {native, full, platformcmd.CliOptions{DiffStart: first}, ""},
+		"diff-start in no git repository": {native, notRepository, platformcmd.CliOptions{DiffStart: first}, first},
+		"diff-start in a container":       {container, shallow, platformcmd.CliOptions{DiffStart: first}, first},
+		"diff-end without a start":        {native, full, platformcmd.CliOptions{DiffEnd: second}, "--diff-end needs"},
+		"diff-end in a full clone":        {native, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: second}, ""},
+		"unknown diff-end":                {native, full, platformcmd.CliOptions{DiffStart: first, DiffEnd: unknown}, unknown},
+		"diff-end in a shallow clone":     {native, shallow, platformcmd.CliOptions{DiffStart: second, DiffEnd: first}, first},
+		"full history without a commit":   {native, full, platformcmd.CliOptions{FullHistory: true}, "--full-history needs --commit"},
+		"full history in a shallow clone": {native, shallow, platformcmd.CliOptions{FullHistory: true, Commit: first}, first},
+		"full history from a commit":      {native, full, platformcmd.CliOptions{FullHistory: true, Commit: first}, ""},
+		"full history ignores diff-end":   {native, full, platformcmd.CliOptions{FullHistory: true, Commit: first, DiffEnd: unknown}, ""},
+		"full history in no git repository": {
+			native, notRepository, platformcmd.CliOptions{FullHistory: true, Commit: first}, first,
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			commonCtx := commoncontext.Context{Analyzer: tt.analyzer, RepositoryRoot: tt.root, ResultsDir: t.TempDir()}
+			err := CheckDiffRun(commonCtx, tt.options)
+			if tt.wantError == "" {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantError)
+			if !strings.HasPrefix(tt.wantError, "--") {
+				assert.Contains(t, err.Error(), "Commit "+tt.wantError+" isn't in the repository")
+				assert.Contains(t, err.Error(), "fetch-depth: 0")
+			}
+		})
+	}
+}
+
+// In the image, a commit the host has can be missing when git there can't see the repository.
+func TestMissingCommitMessageInContainer(t *testing.T) {
+	t.Setenv(qdenv.QodanaDockerEnv, "")
+	assert.NotContains(t, missingCommitMessage("abc"), "in the container")
+	t.Setenv(qdenv.QodanaDockerEnv, "1")
+	assert.Contains(t, missingCommitMessage("abc"), "check that git in the container can access the repository")
 }

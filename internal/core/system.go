@@ -20,6 +20,8 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -30,6 +32,8 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/core/corescan"
 	"github.com/JetBrains/qodana-cli/internal/foundation/fs"
 	"github.com/JetBrains/qodana-cli/internal/platform"
+	platformcmd "github.com/JetBrains/qodana-cli/internal/platform/cmd"
+	"github.com/JetBrains/qodana-cli/internal/platform/commoncontext"
 	"github.com/JetBrains/qodana-cli/internal/platform/git"
 	"github.com/JetBrains/qodana-cli/internal/platform/msg"
 	"github.com/JetBrains/qodana-cli/internal/platform/nuget"
@@ -125,25 +129,12 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 	log.Debug("Running analysis with options")
 	platform.LogContext(&c)
 
-	if !utils.IsInstalled("git") && (c.FullHistory() || c.Commit() != "" || c.DiffStart() != "" || c.DiffEnd() != "") {
-		log.Fatal("Cannot use git related functionality without a git executable")
-	}
-
+	// the commits are checked by CheckDiffRun
 	startHash, err := c.StartHash()
 	if err != nil {
 		log.Fatal(err)
 	}
 	scenario := c.DetermineRunScenario(startHash != "")
-	if scenario != corescan.RunScenarioDefault && !git.RevisionExists(c.RepositoryRoot(), startHash, c.LogDir()) {
-		msg.WarningMessageCI(
-			"Cannot run analysis for commit %s because it doesn't exist in the repository. Check that you retrieve the full git history before running Qodana.",
-			startHash,
-		)
-		scenario = corescan.RunScenarioDefault
-
-		// backoff to regular analysis
-		c = c.BackoffToDefaultAnalysisBecauseOfMissingCommit()
-	}
 
 	if err := installPlugins(c); err != nil {
 		log.Fatalf("Failed to install plugins: %v", err)
@@ -167,6 +158,57 @@ func RunAnalysis(ctx context.Context, c corescan.Context) int {
 		log.Fatalf("Unknown run scenario %s", scenario)
 		panic("Unreachable")
 	}
+}
+
+// CheckDiffRun fails a diff or full-history run whose commits aren't in the repository, instead of running a full analysis.
+func CheckDiffRun(commonCtx commoncontext.Context, o platformcmd.CliOptions) error {
+	commit := corescan.NormalizeCommit(o.Commit)
+	if !o.FullHistory && commit == "" && o.DiffStart == "" && o.DiffEnd == "" {
+		return nil
+	}
+	if !utils.IsInstalled("git") {
+		return errors.New("cannot use git related functionality without a git executable")
+	}
+	start, err := corescan.StartHash(commit, o.DiffStart)
+	if err != nil {
+		return err
+	}
+	if start == "" {
+		if o.FullHistory {
+			return errors.New("--full-history needs --commit to start from; to go through the whole history, " +
+				"fetch it in full (no shallow clone) and pass its first commit: " +
+				"--commit $(git rev-list --max-parents=0 --max-count=1 HEAD)")
+		}
+		return errors.New("--diff-end needs --diff-start or --commit")
+	}
+	// the host checks the commits also for a container, which mounts the same repository
+	refs := []string{start}
+	if !o.FullHistory {
+		refs = append(refs, o.DiffEnd) // an empty --diff-end is the current commit
+	}
+	for _, ref := range refs {
+		if ref != "" && !git.RevisionExists(commonCtx.RepositoryRoot, ref, commonCtx.LogDir()) {
+			return errors.New(missingCommitMessage(ref))
+		}
+	}
+	return nil
+}
+
+// missingCommitMessage says that a commit isn't in the repository and how to fetch it.
+func missingCommitMessage(hash string) string {
+	message := fmt.Sprintf(
+		"Commit %s isn't in the repository. "+
+			"Fetch the full git history before running Qodana: for example, set fetch-depth: 0 in actions/checkout on GitHub Actions, "+
+			"GIT_DEPTH: 0 on GitLab CI, or run git fetch --unshallow. "+
+			"If you specified --repository-root, check that it points to the git repository of the project.",
+		hash,
+	)
+	if qdenv.IsContainer() {
+		// with a CLI on the host, which has checked the commit, git here may not see the repository
+		message += " If the host has the full history, check that git in the container can access the repository: " +
+			"a git worktree, for example, points to a path the container doesn't mount."
+	}
+	return message
 }
 
 func runWithFullHistory(ctx context.Context, c corescan.Context, startHash string) int {
