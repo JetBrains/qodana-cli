@@ -128,6 +128,8 @@ type QodanaYamlConfig struct {
 	Properties map[string]string // values are in -Dproperty.name -> value format
 	DotNet     qdyaml.DotNet
 	AirGapped  bool
+	// FixesStrategy is the fixesStrategy of qodana.yaml, which the linter reads itself
+	FixesStrategy string
 }
 
 func YamlConfig(yaml qdyaml.QodanaYaml) QodanaYamlConfig {
@@ -137,6 +139,8 @@ func YamlConfig(yaml qdyaml.QodanaYaml) QodanaYamlConfig {
 		Properties: normalizeYamlProperties(yaml.Properties),
 		DotNet:     yaml.DotNet,
 		AirGapped:  yaml.AirGapped,
+		// the linter reads it itself
+		FixesStrategy: yaml.FixesStrategy,
 	}
 }
 
@@ -187,21 +191,62 @@ func (c Context) FullHistory() bool                  { return c.fullHistory }
 func (c Context) ApplyFixes() bool                   { return c.applyFixes }
 func (c Context) Cleanup() bool                      { return c.cleanup }
 func (c Context) FixesStrategy() string              { return c.fixesStrategy }
-func (c Context) NoStatistics() bool                 { return c.noStatistics }
-func (c Context) AirGapped() bool                    { return c.airGapped }
-func (c Context) CdnetSolution() string              { return c.cdnetSolution }
-func (c Context) CdnetProject() string               { return c.cdnetProject }
-func (c Context) CdnetConfiguration() string         { return c.cdnetConfiguration }
-func (c Context) CdnetPlatform() string              { return c.cdnetPlatform }
-func (c Context) CdnetNoBuild() bool                 { return c.cdnetNoBuild }
-func (c Context) ClangCompileCommands() string       { return c.clangCompileCommands }
-func (c Context) ClangArgs() string                  { return c.clangArgs }
-func (c Context) AnalysisTimeoutMs() int             { return c.analysisTimeoutMs }
-func (c Context) AnalysisTimeoutExitCode() int       { return c.analysisTimeoutExitCode }
-func (c Context) JvmDebugPort() int                  { return c.jvmDebugPort }
-func (c Context) Env() []string                      { return arrayCopy(c._env) }
-func (c Context) Property() []string                 { return arrayCopy(c._property) }
-func (c Context) Volumes() []string                  { return arrayCopy(c._volumes) }
+
+// The fixes the linter applies, as fixesStrategy of qodana.yaml names them.
+const (
+	FixesNone    = "none"
+	FixesApply   = "apply"
+	FixesCleanup = "cleanup"
+)
+
+// FixesOption returns the fixes the options ask the linter for: apply, cleanup, none, or an empty string when the
+// linter reads fixesStrategy of qodana.yaml. --apply-fixes wins over --cleanup, both over the deprecated
+// --fixes-strategy, an unknown value of which is not passed.
+func (c Context) FixesOption() string {
+	switch strategy := strings.ToLower(c.fixesStrategy); {
+	case c.applyFixes || strategy == FixesApply:
+		return FixesApply
+	case c.cleanup || strategy == FixesCleanup:
+		return FixesCleanup
+	case strategy == FixesNone:
+		return FixesNone
+	}
+	return ""
+}
+
+// AppliedFixesStrategy returns the fixes the linter applies in runScenario, as telemetry tells them: the ones of
+// FixesOption, or of qodana.yaml. A reversed-scope diff applies only the ones of --apply-fixes and --cleanup, in its
+// third step.
+func (c Context) AppliedFixesStrategy(runScenario RunScenario) string {
+	fixes := c.FixesOption()
+	switch {
+	case c.analyser == nil || !c.analyser.GetLinter().SupportFixes:
+		return FixesNone
+	case runScenario == RunScenarioReversedScoped && !c.applyFixes && !c.cleanup:
+		return FixesNone
+	case fixes == "":
+		fixes = strings.ToLower(c.qodanaYamlConfig.FixesStrategy)
+	}
+	if fixes != FixesApply && fixes != FixesCleanup {
+		return FixesNone
+	}
+	return fixes
+}
+func (c Context) NoStatistics() bool           { return c.noStatistics }
+func (c Context) AirGapped() bool              { return c.airGapped }
+func (c Context) CdnetSolution() string        { return c.cdnetSolution }
+func (c Context) CdnetProject() string         { return c.cdnetProject }
+func (c Context) CdnetConfiguration() string   { return c.cdnetConfiguration }
+func (c Context) CdnetPlatform() string        { return c.cdnetPlatform }
+func (c Context) CdnetNoBuild() bool           { return c.cdnetNoBuild }
+func (c Context) ClangCompileCommands() string { return c.clangCompileCommands }
+func (c Context) ClangArgs() string            { return c.clangArgs }
+func (c Context) AnalysisTimeoutMs() int       { return c.analysisTimeoutMs }
+func (c Context) AnalysisTimeoutExitCode() int { return c.analysisTimeoutExitCode }
+func (c Context) JvmDebugPort() int            { return c.jvmDebugPort }
+func (c Context) Env() []string                { return arrayCopy(c._env) }
+func (c Context) Property() []string           { return arrayCopy(c._property) }
+func (c Context) Volumes() []string            { return arrayCopy(c._volumes) }
 
 type ContextBuilder struct {
 	Analyser                  product.Analyzer
@@ -340,31 +385,49 @@ func arrayCopy(arr []string) []string {
 }
 
 func (c Context) StartHash() (string, error) {
+	return StartHash(c.Commit(), c.DiffStart())
+}
+
+// NormalizeCommit drops the CI prefix some CI integrations add to --commit.
+func NormalizeCommit(commit string) string {
+	return strings.TrimPrefix(commit, "CI")
+}
+
+// StartHash returns the start commit of a diff, empty without one.
+func StartHash(commit string, diffStart string) (string, error) {
 	switch {
-	case c.Commit() == c.DiffStart():
-		return c.Commit(), nil
-	case c.Commit() == "":
-		return c.DiffStart(), nil
-	case c.DiffStart() == "":
-		return c.Commit(), nil
+	case commit == diffStart:
+		return commit, nil
+	case commit == "":
+		return diffStart, nil
+	case diffStart == "":
+		return commit, nil
 	default:
-		return "", fmt.Errorf("conflicting CLI arguments: --commit=%s --diff-start=%s", c.Commit(), c.DiffStart())
+		return "", fmt.Errorf("conflicting CLI arguments: --commit=%s --diff-start=%s", commit, diffStart)
 	}
 }
 
-func (c Context) DetermineRunScenario(hasStartHash bool) RunScenario {
+// RequestedRunScenario is the scenario the options ask for, which a linter container runs itself.
+func (c Context) RequestedRunScenario(hasStartHash bool) RunScenario {
 	switch {
 	case c.FullHistory():
 		return RunScenarioFullHistory
 	case !hasStartHash:
-		return RunScenarioDefault
-	case c.analyser.IsContainer():
 		return RunScenarioDefault
 	case c.ReversePrAnalysis():
 		return RunScenarioReversedScoped
 	default:
 		return RunScenarioScoped
 	}
+}
+
+// DetermineRunScenario is the scenario this CLI runs: it leaves a diff to the linter container.
+func (c Context) DetermineRunScenario(hasStartHash bool) RunScenario {
+	scenario := c.RequestedRunScenario(hasStartHash)
+	if c.analyser.IsContainer() && IsScopedScenario(scenario) {
+		return RunScenarioDefault
+	}
+	return scenario
 }
 
 func (c Context) VmOptionsPath() string {

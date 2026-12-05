@@ -31,7 +31,12 @@ import (
 //
 // package-internal functions can be "builder" type, like withEnv
 
+// WithVcsEnvForFullHistoryAnalysisIteration is a full analysis of one revision of the history: without the start
+// commit, a container would get --diff-start and analyze a diff from it on every revision.
 func (c Context) WithVcsEnvForFullHistoryAnalysisIteration(remoteUrl string, branch string, revision string) Context {
+	c.commit = ""
+	c.diffStart = ""
+	c.diffEnd = ""
 	return c.
 		withEnv(qdenv.QodanaRemoteUrl, remoteUrl, true).
 		withEnv(qdenv.QodanaBranch, branch, true).
@@ -40,15 +45,6 @@ func (c Context) WithVcsEnvForFullHistoryAnalysisIteration(remoteUrl string, bra
 
 func (c Context) WithEnvExtractedFromOsEnv(key string, value string) Context {
 	return c.withEnv(key, value, false)
-}
-
-func (c Context) BackoffToDefaultAnalysisBecauseOfMissingCommit() Context {
-	c.commit = ""
-	c.diffStart = ""
-	c.diffEnd = ""
-	c.fullHistory = false
-	c.script = ""
-	return c
 }
 
 func (c Context) FirstStageOfScopedScript(scopeFile string) Context {
