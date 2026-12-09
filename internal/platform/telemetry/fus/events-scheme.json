@@ -1,0 +1,2143 @@
+{
+  "scheme": [
+    {
+      "id": "qd.cli.run",
+      "type": "counter",
+      "version": 1,
+      "schema": [
+        {
+          "event": "init.started",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "container",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in a Qodana container"
+            },
+            {
+              "path": "interactive",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in an interactive terminal"
+            },
+            {
+              "path": "ci",
+              "value": [
+                "{enum:azure-pipelines|bamboo|bitrise|buddy|circleci|codefresh|codeship|github-actions|gitlab|gocd|jenkins|semaphore|travis-ci|wercker|teamcity|space|bitbucket|aws-codebuild|none|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CI system the CLI runs on, none outside CI"
+            }
+          ],
+          "description": "qodana init started"
+        },
+        {
+          "event": "scan.started",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "container",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in a Qodana container"
+            },
+            {
+              "path": "interactive",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in an interactive terminal"
+            },
+            {
+              "path": "ci",
+              "value": [
+                "{enum:azure-pipelines|bamboo|bitrise|buddy|circleci|codefresh|codeship|github-actions|gitlab|gocd|jenkins|semaphore|travis-ci|wercker|teamcity|space|bitbucket|aws-codebuild|none|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CI system the CLI runs on, none outside CI"
+            }
+          ],
+          "description": "qodana scan started"
+        },
+        {
+          "event": "send.started",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "container",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in a Qodana container"
+            },
+            {
+              "path": "interactive",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in an interactive terminal"
+            },
+            {
+              "path": "ci",
+              "value": [
+                "{enum:azure-pipelines|bamboo|bitrise|buddy|circleci|codefresh|codeship|github-actions|gitlab|gocd|jenkins|semaphore|travis-ci|wercker|teamcity|space|bitbucket|aws-codebuild|none|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CI system the CLI runs on, none outside CI"
+            }
+          ],
+          "description": "qodana send started"
+        },
+        {
+          "event": "show.started",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "container",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in a Qodana container"
+            },
+            {
+              "path": "interactive",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in an interactive terminal"
+            },
+            {
+              "path": "ci",
+              "value": [
+                "{enum:azure-pipelines|bamboo|bitrise|buddy|circleci|codefresh|codeship|github-actions|gitlab|gocd|jenkins|semaphore|travis-ci|wercker|teamcity|space|bitbucket|aws-codebuild|none|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CI system the CLI runs on, none outside CI"
+            }
+          ],
+          "description": "qodana show started"
+        },
+        {
+          "event": "contributors.started",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "container",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in a Qodana container"
+            },
+            {
+              "path": "interactive",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI runs in an interactive terminal"
+            },
+            {
+              "path": "ci",
+              "value": [
+                "{enum:azure-pipelines|bamboo|bitrise|buddy|circleci|codefresh|codeship|github-actions|gitlab|gocd|jenkins|semaphore|travis-ci|wercker|teamcity|space|bitbucket|aws-codebuild|none|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CI system the CLI runs on, none outside CI"
+            }
+          ],
+          "description": "qodana contributors started"
+        },
+        {
+          "event": "git.diff_succeeded",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            }
+          ],
+          "description": "Commits of an incremental or full-history analysis are in the repository, checked before the linter is set up. A Docker run checks them on the host and in the container"
+        },
+        {
+          "event": "git.diff_failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:git_not_installed|not_git_repo|start_commit_missing|end_commit_missing}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the diff can't be made: git_not_installed; not_git_repo; start_commit_missing or end_commit_missing, the commit isn't in the history, like in a shallow clone"
+            }
+          ],
+          "description": "Diff of an incremental or full-history analysis can't be made: the run fails before the linter is set up, command.failed tells git_diff_failed"
+        },
+        {
+          "event": "config.resolved",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "source",
+              "value": [
+                "{enum:local|global|local_and_global|none}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Where the configuration comes from: the qodana.yaml of the project, a global configuration, both, or none"
+            }
+          ],
+          "description": "Qodana configuration is loaded: the qodana.yaml of the project, a global configuration, both, or none. The linter reports the settings in qodana.usage.config"
+        },
+        {
+          "event": "config.failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "source",
+              "value": [
+                "{enum:local|global|local_and_global|none}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Where the configuration comes from: the qodana.yaml of the project, a global configuration, both, or none"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:config_file_missing|global_misconfigured|global_id_unknown|import_missing|profile_missing|linter_mismatch|loader_failed|parse_failed|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the configuration can't be loaded: config_file_missing, the --config file doesn't exist; global_misconfigured, the global configuration is given without its id or directory, or a file of it is missing; global_id_unknown, the global configuration id isn't in that file; import_missing, a file of imports doesn't exist; profile_missing, the profile file, its base or an include doesn't exist; linter_mismatch, the linter or the ide of an import is not the one of the root qodana.yaml; loader_failed, config-loader-cli fails for another reason; parse_failed, a configuration file isn't valid YAML or has a value of the wrong type: the qodana.yaml of the project, an import or a global configuration"
+            }
+          ],
+          "description": "Qodana configuration can't be loaded: command.failed tells invalid_config"
+        },
+        {
+          "event": "linter.selected",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "linter",
+              "value": [
+                "{enum:QDJVMC|QDJVM|QDANDC|QDAND|QDPHP|QDPYC|QDPY|QDJS|QDNETC|QDNET|QDRUBY|QDCPP|QDGO|QDRST|QDCLC|QDPOLY}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Product code of the linter"
+            },
+            {
+              "path": "mode",
+              "value": [
+                "{enum:native|docker}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Native linter or Docker image, absent for a linter name in qodana.yaml: qodana scan chooses its mode"
+            },
+            {
+              "path": "preconfigured",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "qodana.yaml of the project has the linter already"
+            }
+          ],
+          "description": "Linter is selected for the project by qodana init"
+        },
+        {
+          "event": "docker.engine_succeeded",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "cpu_count",
+              "value": [
+                "{enum:1|2|4|8|16|32|64+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CPUs of the engine, rounded down to a power of two"
+            },
+            {
+              "path": "ram_gb",
+              "value": [
+                "{enum:0|1|2|4|8|16|32|64|128+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Memory of the engine, rounded down to a power of two"
+            },
+            {
+              "path": "version",
+              "value": [
+                "{regexp#version}",
+                "{enum:other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Version of the engine"
+            }
+          ],
+          "description": "Container engine of a Docker run is reachable and runs Linux: its limits, not the host ones, apply to the linter"
+        },
+        {
+          "event": "docker.engine_failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "linter",
+              "value": [
+                "{enum:QDJVMC|QDJVM|QDANDC|QDAND|QDPHP|QDPYC|QDPY|QDJS|QDNETC|QDNET|QDRUBY|QDCPP|QDGO|QDRST|QDCLC|QDPOLY}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Product code of the linter of the image"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:docker_unavailable|docker_not_linux}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the engine can't run the linter: it is unreachable, or doesn't run Linux"
+            }
+          ],
+          "description": "Container engine of a Docker run can't run the linter: command.failed tells the reason. An image which can't be pulled is of linter.setup_failed"
+        },
+        {
+          "event": "linter.setup_succeeded",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "linter",
+              "value": [
+                "{enum:QDJVMC|QDJVM|QDANDC|QDAND|QDPHP|QDPYC|QDPY|QDJS|QDNETC|QDNET|QDRUBY|QDCPP|QDGO|QDRST|QDCLC|QDPOLY}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Product code of the linter"
+            },
+            {
+              "path": "version",
+              "value": [
+                "{regexp#version}",
+                "{enum:latest|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Version of the linter, latest for an image without a version"
+            },
+            {
+              "path": "paid",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The linter requires a license"
+            },
+            {
+              "path": "eap",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The linter is an EAP build"
+            },
+            {
+              "path": "setup",
+              "value": [
+                "{enum:native_downloaded|native_cached|native_preinstalled|docker_pulled|docker_cached|docker_local|docker_pull_skipped|third_party}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "How the linter is set up: downloaded, cached or preinstalled native, the Docker image pulled, up to date, local after a failed pull, or not pulled with --skip-pull, or a third-party linter"
+            },
+            {
+              "path": "download_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Duration of the download or the pull, 0 without one"
+            }
+          ],
+          "description": "Linter is on the machine and chosen for the analysis: a native one is installed, the image of a Docker run is pulled by the host. The CLI inside a Qodana image has the linter already"
+        },
+        {
+          "event": "linter.setup_failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "linter",
+              "value": [
+                "{enum:QDJVMC|QDJVM|QDANDC|QDAND|QDPHP|QDPYC|QDPY|QDJS|QDNETC|QDNET|QDRUBY|QDCPP|QDGO|QDRST|QDCLC|QDPOLY}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Product code of the linter"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:native_unsupported|feed_failed|no_release|platform_unsupported|download_failed|checksum_failed|unpack_failed|disk_full|pull_failed|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the linter can't be set up: native_unsupported, the linter has no native mode; feed_failed, the release feed can't be read; no_release, the feed has no compatible release, see eap; platform_unsupported, the release has no download for this OS and CPU; download_failed, the archive can't be downloaded, see http_status; checksum_failed, the checksum can't be downloaded or doesn't match; unpack_failed, the archive can't be unpacked; disk_full, the disk is full during the install; pull_failed, the image can't be pulled and isn't on the machine"
+            },
+            {
+              "path": "http_status",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "HTTP status of a failed download, absent without an answer"
+            },
+            {
+              "path": "eap",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The CLI looks for an EAP build of the linter"
+            }
+          ],
+          "description": "Linter can't be set up: the native one can't be installed, or the image of a Docker run can't be pulled. command.failed tells linter_setup_failed"
+        },
+        {
+          "event": "license.obtained",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "token_source",
+              "value": [
+                "{enum:env|org_token|keychain|prompt}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Where the Qodana Cloud token comes from: env is QODANA_TOKEN, org_token one exchanged for the organization token, keychain the one qodana login saved, prompt the one the user typed"
+            },
+            {
+              "path": "kind",
+              "value": [
+                "{enum:env|community|eap|cloud}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Where the license comes from: env is the license key of QODANA_LICENSE, community a free linter, eap an EAP build, cloud the license of the Qodana Cloud token"
+            },
+            {
+              "path": "plan",
+              "value": [
+                "{enum:EAP_COMMUNITY|EAP_ULTIMATE|EAP_ULTIMATE_PLUS|TRIAL_COMMUNITY|TRIAL_ULTIMATE|TRIAL_ULTIMATE_PLUS|COMMUNITY|ULTIMATE|ULTIMATE_PLUS|PREMIUM|PREMIUM_LITE|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "License plan of the Qodana Cloud organization"
+            }
+          ],
+          "description": "License obtained"
+        },
+        {
+          "event": "license.rejected",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:no_token|token_invalid|token_declined|request_failed|community_plan|empty_key|expired}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the license is rejected"
+            },
+            {
+              "path": "token_source",
+              "value": [
+                "{enum:env|org_token|keychain|prompt}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Where the Qodana Cloud token comes from: env is QODANA_TOKEN, org_token one exchanged for the organization token, keychain the one qodana login saved, prompt the one the user typed"
+            }
+          ],
+          "description": "License rejected"
+        },
+        {
+          "event": "baseline.resolved",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "source",
+              "value": [
+                "{enum:local|cloud|none}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Kind of the baseline, cloud only for a third-party linter, none without one"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:not_connected|disabled|empty}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the analysis runs without a baseline, only for none: not_connected without Qodana Cloud, disabled or empty for the cloud baseline"
+            },
+            {
+              "path": "request_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Duration of the Qodana Cloud request"
+            }
+          ],
+          "description": "Baseline the analysis compares its results with is resolved by the CLI: a local file, the one of Qodana Cloud for a third-party linter, or none on purpose. An IDE linter downloads its cloud baseline itself and reports it in qodana.usage.cloud.baseline.resolved, joined by the analysis id"
+        },
+        {
+          "event": "baseline.failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "source",
+              "value": [
+                "{enum:local|cloud}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Kind of the baseline"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:missing|unsupported|timeout|request_failed|invalid_response|io_error}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the baseline can't be used"
+            },
+            {
+              "path": "http_status",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "HTTP status of a failed Qodana Cloud request"
+            },
+            {
+              "path": "request_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Duration of the Qodana Cloud request"
+            }
+          ],
+          "description": "Baseline can't be used: the file is missing, or the one of Qodana Cloud can't be downloaded"
+        },
+        {
+          "event": "analysis.started",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "scan_mode",
+              "value": [
+                "{enum:full|incremental|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The analysis runs on the whole project, on a diff of commits, or another way: other is a full-history run, which analyzes every commit"
+            },
+            {
+              "path": "fixes_strategy",
+              "value": [
+                "{enum:none|apply|cleanup}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Fixes the linter applies, by --apply-fixes, --cleanup or fixesStrategy of qodana.yaml: none for a linter without fixes. A reversed-scope diff applies only the ones of the options, in its third step"
+            }
+          ],
+          "description": "Analysis started: an incremental one reports its steps in the incremental events"
+        },
+        {
+          "event": "incremental.scope_resolved",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "scenario",
+              "value": [
+                "{enum:scope|reversed-scope}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The start commit is analyzed first, or the end commit: reversed-scope skips the second analysis when the new code has no problems"
+            },
+            {
+              "path": "changed_files",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Files changed between the commits, by order of magnitude"
+            }
+          ],
+          "description": "Files changed between the commits of an incremental analysis are known: a diff without changes analyzes nothing"
+        },
+        {
+          "event": "incremental.scope_failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            }
+          ],
+          "description": "Files changed between the commits of an incremental analysis can't be told, git can't compare the commits which git.diff_succeeded found: command.failed tells scope_failed"
+        },
+        {
+          "event": "incremental.checkout_failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "step",
+              "value": [
+                "{enum:first|second|apply|cleanup}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Step of an incremental analysis: the first or the second analyzed commit, or the third run of a reversed-scope diff applying the fixes, named as fixes_strategy of analysis.started: apply or cleanup"
+            }
+          ],
+          "description": "Commit of a step of an incremental analysis can't be checked out: command.failed tells checkout_failed"
+        },
+        {
+          "event": "incremental.scan_finished",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "step",
+              "value": [
+                "{enum:first|second|apply|cleanup}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Step of an incremental analysis: the first or the second analyzed commit, or the third run of a reversed-scope diff applying the fixes, named as fixes_strategy of analysis.started: apply or cleanup"
+            },
+            {
+              "path": "exit_code",
+              "value": [
+                "{regexp#integer}",
+                "{enum:-1}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Exit code of the analysis of the step"
+            },
+            {
+              "path": "duration_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Duration of the step"
+            }
+          ],
+          "description": "Step of an incremental analysis is done: it checks out its commit, runs the bootstrap command and analyzes the commit"
+        },
+        {
+          "event": "bootstrap.succeeded",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "duration_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Duration of the bootstrap command"
+            }
+          ],
+          "description": "bootstrap command of qodana.yaml ran before the analysis. A run without a bootstrap command has no bootstrap events"
+        },
+        {
+          "event": "bootstrap.failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "exit_code",
+              "value": [
+                "{regexp#integer}",
+                "{enum:-1}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Exit code of the bootstrap command"
+            },
+            {
+              "path": "duration_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Duration of the bootstrap command"
+            }
+          ],
+          "description": "bootstrap command of qodana.yaml failed"
+        },
+        {
+          "event": "analysis.succeeded",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "linter",
+              "value": [
+                "{enum:QDJVMC|QDJVM|QDANDC|QDAND|QDPHP|QDPYC|QDPY|QDJS|QDNETC|QDNET|QDRUBY|QDCPP|QDGO|QDRST|QDCLC|QDPOLY}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Product code of the linter, as linter.setup_succeeded tells it"
+            },
+            {
+              "path": "mode",
+              "value": [
+                "{enum:native|docker_spawned|docker_host}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Where the linter runs: native, on the machine of the CLI; docker_spawned, in a Qodana image this CLI starts, which hands its events over; docker_host, the CLI itself runs in a Qodana image someone else started, like a CI template. A third-party linter is told by its product code. A Qodana image which a CLI of an older release starts is docker_host too, without the events of that CLI: the engine, the pull"
+            },
+            {
+              "path": "exit_code",
+              "value": [
+                "{regexp#integer}",
+                "{enum:-1}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Exit code of the analysis: a success can come with a non-zero one, over the fail threshold or when a linter container can't write the report"
+            },
+            {
+              "path": "duration_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Time the linter runs, summed over its runs: a diff or a full-history analysis runs it several times, an interrupted one until the interruption. 0 when it doesn't run, like for a diff without changes. Absent when a Docker run doesn't know it: the Qodana image is of an older release, or the run is interrupted or killed with its container"
+            },
+            {
+              "path": "scan_mode",
+              "value": [
+                "{enum:full|incremental|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The analysis runs on the whole project, on a diff of commits, or another way: other is a full-history run, which analyzes every commit"
+            },
+            {
+              "path": "changed_files",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Files changed between the commits of an incremental analysis, by order of magnitude, as incremental.scope_resolved tells them: 0 for a diff without changes"
+            },
+            {
+              "path": "result",
+              "value": [
+                "{enum:success|fail_threshold}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Result: success, or fail_threshold, a success though the CLI exits with a non-zero code as the problems exceed the threshold. A diff without changes is a success"
+            }
+          ],
+          "description": "Analysis finished with a report"
+        },
+        {
+          "event": "analysis.failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "linter",
+              "value": [
+                "{enum:QDJVMC|QDJVM|QDANDC|QDAND|QDPHP|QDPYC|QDPY|QDJS|QDNETC|QDNET|QDRUBY|QDCPP|QDGO|QDRST|QDCLC|QDPOLY}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Product code of the linter, as linter.setup_succeeded tells it"
+            },
+            {
+              "path": "mode",
+              "value": [
+                "{enum:native|docker_spawned|docker_host}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Where the linter runs: native, on the machine of the CLI; docker_spawned, in a Qodana image this CLI starts, which hands its events over; docker_host, the CLI itself runs in a Qodana image someone else started, like a CI template. A third-party linter is told by its product code. A Qodana image which a CLI of an older release starts is docker_host too, without the events of that CLI: the engine, the pull"
+            },
+            {
+              "path": "exit_code",
+              "value": [
+                "{regexp#integer}",
+                "{enum:-1}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Exit code of the analysis: a success can come with a non-zero one, over the fail threshold or when a linter container can't write the report"
+            },
+            {
+              "path": "duration_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Time the linter runs, summed over its runs: a diff or a full-history analysis runs it several times, an interrupted one until the interruption. 0 when it doesn't run, like for a diff without changes. Absent when a Docker run doesn't know it: the Qodana image is of an older release, or the run is interrupted or killed with its container"
+            },
+            {
+              "path": "scan_mode",
+              "value": [
+                "{enum:full|incremental|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The analysis runs on the whole project, on a diff of commits, or another way: other is a full-history run, which analyzes every commit"
+            },
+            {
+              "path": "changed_files",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Files changed between the commits of an incremental analysis, by order of magnitude, as incremental.scope_resolved tells them: 0 for a diff without changes"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:license_expired|timeout|out_of_memory|linter_error|internal_error|baseline_error|license_rejected|invalid_config|invalid_options|git_diff_failed|bootstrap_failed|plugins_failed|docker_unavailable|docker_not_linux|linter_setup_failed|scope_failed|checkout_failed|fatal|interrupted|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the analysis failed: interrupted comes with exit_code 0, the CLI exits with 0 when it is interrupted. A Docker run checks its engine and pulls its image in the analysis, a native one installs its linter before: docker_unavailable, docker_not_linux and linter_setup_failed are of Docker runs, leave them out to compare the modes"
+            }
+          ],
+          "description": "Analysis failed, also when the CLI exits during it"
+        },
+        {
+          "event": "problems.found",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "total",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Problems of the project"
+            },
+            {
+              "path": "new",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Problems which are not in the baseline"
+            },
+            {
+              "path": "unchanged",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Problems which are in the baseline"
+            },
+            {
+              "path": "absent",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Problems of the baseline which are fixed"
+            },
+            {
+              "path": "baseline",
+              "value": [
+                "{enum:none|applied|ignored|unknown}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The analysis applied the baseline it was given, ignored it, had none, or there are no problems to tell. When an IDE linter downloads its cloud baseline itself, the value comes from the baseline states of the problems: applied when every problem has one, none otherwise"
+            }
+          ],
+          "description": "Problems of the report and their baseline states, by order of magnitude, and whether the analysis applied its baseline"
+        },
+        {
+          "event": "report.published",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            }
+          ],
+          "description": "Report is uploaded to Qodana Cloud. A run without a Qodana Cloud token, which has no project_id, publishes nothing"
+        },
+        {
+          "event": "report.publish_failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            }
+          ],
+          "description": "Report can't be uploaded to Qodana Cloud. A full-history Docker run uploads the report of each commit, so it can have both report.published and report.publish_failed"
+        },
+        {
+          "event": "report.shown",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "target",
+              "value": [
+                "{enum:cloud|local|dir}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "The report of Qodana Cloud, the local one served, or the results directory"
+            }
+          ],
+          "description": "Report is shown by qodana show"
+        },
+        {
+          "event": "report.show_failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:report_missing|serve_failed}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the report can't be shown"
+            }
+          ],
+          "description": "Report can't be shown by qodana show"
+        },
+        {
+          "event": "contributors.counted",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "contributors",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Active contributors, by order of magnitude"
+            },
+            {
+              "path": "project_dirs",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Project directories given with --project-dir, by order of magnitude"
+            },
+            {
+              "path": "days",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Period the contributors are active in"
+            }
+          ],
+          "description": "Active contributors are counted by qodana contributors"
+        },
+        {
+          "event": "command.succeeded",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "command",
+              "value": [
+                "{enum:init|scan|send|show|contributors}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CLI command"
+            },
+            {
+              "path": "exit_code",
+              "value": [
+                "{regexp#integer}",
+                "{enum:-1}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Exit code of the command: a success can come with a non-zero one, over the fail threshold"
+            },
+            {
+              "path": "duration_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Duration of the command"
+            },
+            {
+              "path": "setup_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Time from the start of the command to the first run of the linter: the download or the pull, the license, the configuration, the plugins and the bootstrap. Absent when the linter doesn't run, and for a Docker run of a Qodana image of an older release"
+            },
+            {
+              "path": "result",
+              "value": [
+                "{enum:success|fail_threshold}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Result: success, or fail_threshold, a success though the CLI exits with a non-zero code as the problems exceed the threshold. A diff without changes is a success"
+            }
+          ],
+          "description": "Command succeeded"
+        },
+        {
+          "event": "command.failed",
+          "fields": [
+            {
+              "path": "project_id",
+              "value": [
+                "{regexp:[-0-9A-Fa-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud project id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "org_id",
+              "value": [
+                "{regexp:[0-9A-Za-z]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Qodana Cloud organization id hash, as Qodana Cloud sends it"
+            },
+            {
+              "path": "analysis_id",
+              "value": [
+                "{regexp:[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Analysis id of the scan, which the linter gets too. qodana send tells the one of the report it uploads, which joins it with its scan, or the one of --analysis-id. The report of a third-party linter has another id, its send isn't joined"
+            },
+            {
+              "path": "command",
+              "value": [
+                "{enum:init|scan|send|show|contributors}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CLI command"
+            },
+            {
+              "path": "exit_code",
+              "value": [
+                "{regexp#integer}",
+                "{enum:-1}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Exit code of the command: a success can come with a non-zero one, over the fail threshold"
+            },
+            {
+              "path": "duration_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Duration of the command"
+            },
+            {
+              "path": "setup_ms",
+              "value": [
+                "{regexp#integer}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Time from the start of the command to the first run of the linter: the download or the pull, the license, the configuration, the plugins and the bootstrap. Absent when the linter doesn't run, and for a Docker run of a Qodana image of an older release"
+            },
+            {
+              "path": "stage",
+              "value": [
+                "{enum:init.started|scan.started|send.started|show.started|contributors.started|git.diff_succeeded|git.diff_failed|config.resolved|config.failed|linter.selected|docker.engine_succeeded|docker.engine_failed|linter.setup_succeeded|linter.setup_failed|license.obtained|license.rejected|baseline.resolved|baseline.failed|analysis.started|incremental.scope_resolved|incremental.scope_failed|incremental.checkout_failed|incremental.scan_finished|bootstrap.succeeded|bootstrap.failed|analysis.succeeded|analysis.failed|problems.found|report.published|report.publish_failed|report.shown|report.show_failed|contributors.counted}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Last funnel step the command reached"
+            },
+            {
+              "path": "reason",
+              "value": [
+                "{enum:license_expired|timeout|out_of_memory|linter_error|internal_error|baseline_error|license_rejected|invalid_config|invalid_options|git_diff_failed|bootstrap_failed|plugins_failed|docker_unavailable|docker_not_linux|linter_setup_failed|scope_failed|checkout_failed|fatal|interrupted|no_files|cancelled|upload_failed|report_failed|setup_error|unsupported_project|report_missing|serve_failed}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Why the command failed: interrupted comes with exit_code 0, the CLI exits with 0 when it is interrupted"
+            }
+          ],
+          "description": "Command failed"
+        }
+      ],
+      "description": "Qodana CLI command run funnel",
+      "recorder": "QD"
+    },
+    {
+      "id": "qd.cli.env",
+      "type": "counter",
+      "version": 1,
+      "schema": [
+        {
+          "event": "system",
+          "fields": [
+            {
+              "path": "os",
+              "value": [
+                "{enum:darwin|linux|windows}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Operating system"
+            },
+            {
+              "path": "os_version",
+              "value": [
+                "{regexp#version}",
+                "{enum:other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Version of the operating system"
+            },
+            {
+              "path": "distro",
+              "value": [
+                "{enum:ubuntu|debian|alpine|centos|redhat|fedora|amazon|opensuse|suse|arch|rocky|almalinux|oracle|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Linux distribution"
+            },
+            {
+              "path": "arch",
+              "value": [
+                "{enum:amd64|arm64}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CPU architecture"
+            },
+            {
+              "path": "cpu_count",
+              "value": [
+                "{enum:1|2|4|8|16|32|64+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "CPUs, rounded down to a power of two"
+            },
+            {
+              "path": "ram_gb",
+              "value": [
+                "{enum:0|1|2|4|8|16|32|64|128+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Memory, of the container when it is limited, rounded down to a power of two"
+            },
+            {
+              "path": "disk_free_gb",
+              "value": [
+                "{enum:0|1+|10+|100+|1000+|10000+|100000+}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Free space of the disk of the cache, by order of magnitude"
+            }
+          ],
+          "description": "Hardware and OS"
+        },
+        {
+          "event": "software",
+          "fields": [
+            {
+              "path": "shell",
+              "value": [
+                "{enum:bash|zsh|sh|dash|fish|ksh|tcsh|csh|other}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Shell the CLI is started from"
+            },
+            {
+              "path": "git",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "git is installed"
+            },
+            {
+              "path": "docker",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Docker CLI is installed"
+            },
+            {
+              "path": "java",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "Java is installed"
+            },
+            {
+              "path": "tar",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "tar is installed"
+            },
+            {
+              "path": "unzip",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "unzip is installed"
+            },
+            {
+              "path": "toolbox",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "JetBrains Toolbox is installed"
+            },
+            {
+              "path": "ide",
+              "value": [
+                "{enum#boolean}"
+              ],
+              "dataType": "PRIMITIVE",
+              "shouldBeAnonymized": false,
+              "description": "A JetBrains IDE has been run"
+            }
+          ],
+          "description": "Shell and installed tools"
+        }
+      ],
+      "description": "Environment Qodana CLI runs in",
+      "recorder": "QD"
+    }
+  ],
+  "recorderScheme": [
+    {
+      "recorderId": "QD",
+      "recorderVersion": 1,
+      "ids": [
+        {
+          "path": "device",
+          "required": true,
+          "values": [
+            "{regexp#hash}",
+            "{regexp:200820300000000-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+}"
+          ]
+        }
+      ],
+      "clientData": [],
+      "systemData": []
+    }
+  ]
+}

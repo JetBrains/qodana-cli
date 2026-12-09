@@ -23,6 +23,7 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/platform/commoncontext"
 	"github.com/JetBrains/qodana-cli/internal/platform/msg"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
 	"github.com/JetBrains/qodana-cli/internal/platform/tokenloader"
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -43,6 +44,7 @@ If you are using other Qodana Cloud instance than https://qodana.cloud/, overrid
 			msg.PrimaryBold(qdenv.QodanaEndpointEnv),
 		),
 		Run: func(cmd *cobra.Command, args []string) {
+			platform.StartStatistics("send", cliOptions.ProjectDir, cliOptions.NoStatistics, nil)
 			tokenloader.InitializeQodanaGlobalEnv(qdenv.EmptyEnvProvider())
 
 			commonCtx := commoncontext.Compute(
@@ -60,6 +62,13 @@ If you are using other Qodana Cloud instance than https://qodana.cloud/, overrid
 				cliOptions.ConfigName,
 			)
 
+			// the run is the one of its scan, joined by the analysis id of the report, unless one is given
+			analysisId := cliOptions.AnalysisId
+			if guid := platform.ReportGuid(commonCtx.ResultsDir); guid != "" && !cmd.Flags().Changed("analysis-id") {
+				analysisId = guid
+			}
+			telemetry.SetAnalysisId(analysisId)
+
 			publisher := platform.Publisher{
 				ResultsDir: commonCtx.ResultsDir,
 				LogDir:     commonCtx.LogDir(),
@@ -71,6 +80,7 @@ If you are using other Qodana Cloud instance than https://qodana.cloud/, overrid
 				publisher,
 				tokenloader.ValidateCloudToken(commonCtx, false),
 			)
+			telemetry.Finish(0, "")
 		},
 	}
 	flags := cmd.Flags()
@@ -103,14 +113,16 @@ If you are using other Qodana Cloud instance than https://qodana.cloud/, overrid
 		uuid.New().String(),
 		"Unique report identifier (GUID) to be used by Qodana Cloud",
 	)
+	flags.BoolVar(&cliOptions.NoStatistics, "no-statistics", false, "Disable sending anonymous statistics")
 	return cmd
 }
 
 type sendOptions struct {
-	Linter     string
-	ProjectDir string
-	ResultsDir string
-	ReportDir  string
-	ConfigName string
-	AnalysisId string
+	Linter       string
+	ProjectDir   string
+	ResultsDir   string
+	ReportDir    string
+	ConfigName   string
+	AnalysisId   string
+	NoStatistics bool
 }

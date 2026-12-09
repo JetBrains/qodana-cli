@@ -33,6 +33,7 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/platform/product"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdcontainer"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
 	"github.com/JetBrains/qodana-cli/internal/platform/utils"
 	"github.com/JetBrains/qodana-cli/internal/sarif"
 
@@ -82,6 +83,7 @@ func getInvocationProperties(resultsDir string) *sarif.PropertyBag {
 
 func runQodanaLocal(c corescan.Context) (int, error) {
 	args := PrepareIdeRunCommand(c)
+	linterRunFinished := telemetry.LinterRun()
 	ideProcess, err := exec.ExecWithTimeout(
 		".",
 		os.Stdout, os.Stderr,
@@ -89,6 +91,7 @@ func runQodanaLocal(c corescan.Context) (int, error) {
 		exitcodes.QodanaTimeoutExitCodePlaceholder,
 		args[0], args[1:]...,
 	)
+	linterRunFinished()
 	res := getIdeExitCode(c.ResultsDir(), ideProcess)
 	if res > exitcodes.QodanaSuccessExitCode && res != exitcodes.QodanaFailThresholdExitCode {
 		postAnalysis(c)
@@ -178,32 +181,17 @@ func GetIdeArgs(c corescan.Context) []string {
 	}
 
 	linter := c.Analyser().GetLinter()
-	if linter.SupportFixes {
-		applyFixes := c.ApplyFixes()
-		cleanup := c.Cleanup()
-		if c.FixesStrategy() != "" {
-			switch strings.ToLower(c.FixesStrategy()) {
-			case "apply":
-				applyFixes = true
-			case "cleanup":
-				cleanup = true
-			default:
-				break
-			}
-		}
-		if !c.Analyser().IsContainer() && c.Prod().Is233orNewer() {
-			if applyFixes {
-				arguments = append(arguments, "--apply-fixes")
-			} else if cleanup {
-				arguments = append(arguments, "--cleanup")
-			}
-		} else { // remove this block in 2023.3 or later
-			if applyFixes {
-				arguments = append(arguments, "--fixes-strategy", "apply")
-			} else if cleanup {
-				arguments = append(arguments, "--fixes-strategy", "cleanup")
-			}
-		}
+	// without an argument the linter applies fixesStrategy of qodana.yaml: none must be passed to override it, like
+	// in the intermediate runs of a diff
+	switch fixes := c.FixesOption(); {
+	case !linter.SupportFixes || fixes == "":
+	// a container and a linter before 2023.3 take --fixes-strategy, none is always passed so
+	case c.Analyser().IsContainer() || !c.Prod().Is233orNewer(), fixes == corescan.FixesNone:
+		arguments = append(arguments, "--fixes-strategy", fixes)
+	case fixes == corescan.FixesApply:
+		arguments = append(arguments, "--apply-fixes")
+	default:
+		arguments = append(arguments, "--cleanup")
 	}
 
 	// TODO : think how it could be better handled in presence of random 3rd party linters

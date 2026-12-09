@@ -32,6 +32,7 @@ import (
 	"github.com/JetBrains/qodana-cli/internal/platform/effectiveconfig"
 	"github.com/JetBrains/qodana-cli/internal/platform/git"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdyaml"
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
 	"github.com/JetBrains/qodana-cli/internal/platform/utils"
 	log "github.com/sirupsen/logrus"
 )
@@ -126,23 +127,28 @@ func (sa *ScopedAnalyzer) RunAnalysis() int {
 	c, startRef, endRef := sa.sequenceRunner.GetParams()
 	var err error
 	if startRef == "" || endRef == "" {
+		telemetry.ScopeFailed()
 		log.Fatal("No commits given. Consider passing --commit or --diff-start and --diff-end (optional) with the range of commits to analyze.")
 	}
 
 	startSha, err := git.RevParse(c.RepositoryRoot(), startRef, c.LogDir())
 	if err != nil {
+		telemetry.ScopeFailed()
 		log.Fatalf("Failed to calculate analysis scope: %q is not a valid commit ref.", startRef)
 	}
 
 	endSha, err := git.RevParse(c.RepositoryRoot(), endRef, c.LogDir())
 	if err != nil {
+		telemetry.ScopeFailed()
 		log.Fatalf("Failed to calculate analysis scope: %q is not a valid commit ref.", endRef)
 	}
 
 	changedFiles, err := git.ComputeChangedFiles(c.RepositoryRoot(), startSha, endSha, c.LogDir())
 	if err != nil {
+		telemetry.ScopeFailed()
 		log.Fatal(err)
 	}
+	telemetry.ScopeResolved(sa.scenario(), len(changedFiles.Files))
 	if len(changedFiles.Files) == 0 {
 		log.Warnf("Nothing to compare between %s and %s", startRef, endRef)
 		return exitcodes.QodanaEmptyChangesetExitCodePlaceholder
@@ -162,6 +168,7 @@ func (sa *ScopedAnalyzer) RunAnalysis() int {
 func (r *defaultAnalysisRunner) RunFunc(hash string, ctx context.Context, c corescan.Context) (bool, int) {
 	e := git.CheckoutAndUpdateSubmodule(c.RepositoryRoot(), hash, true, c.LogDir())
 	if e != nil {
+		telemetry.CheckoutFailed()
 		log.Fatalf("Cannot checkout commit %s: %v", hash, e)
 	}
 
@@ -188,6 +195,9 @@ func (r *defaultAnalysisRunner) RunFunc(hash string, ctx context.Context, c core
 		c.LogDir(),
 	)
 	if err != nil {
+		telemetry.ConfigFailed(
+			effectiveconfig.FailureReason(err), localQodanaYamlFullPath != "", c.GlobalConfigurationId() != "",
+		)
 		log.Fatalf("Failed to load Qodana configuration during analysis of commit %s: %v", hash, err)
 	}
 
@@ -217,7 +227,7 @@ func (r *ScopeSequenceRunner) RunSequence(
 ) int {
 	ctx, c, startHash, endHash := computeSequenceParams(&r.SequenceRunnerBase)
 	startRunContext := c.FirstStageOfScopedScript(scopeFile)
-	stop, code := runner.RunFunc(startHash, ctx, startRunContext)
+	stop, code := runStep(telemetry.StepFirst, runner, startHash, ctx, startRunContext)
 	if stop {
 		return code
 	}
@@ -225,7 +235,7 @@ func (r *ScopeSequenceRunner) RunSequence(
 	startSarif := platform.GetSarifPath(startRunContext.ResultsDir())
 
 	endRunContext := c.SecondStageOfScopedScript(scopeFile, startSarif)
-	stop, code = runner.RunFunc(endHash, ctx, endRunContext)
+	stop, code = runStep(telemetry.StepSecond, runner, endHash, ctx, endRunContext)
 	if stop {
 		return code
 	}
@@ -243,7 +253,7 @@ func (r *ReverseScopeSequenceRunner) RunSequence(
 
 	ctx, c, startHash, endHash := computeSequenceParams(&r.SequenceRunnerBase)
 	newCodeContext := c.FirstStageOfReverseScopedScript(scopeFile)
-	if stop, code = runner.RunFunc(endHash, ctx, newCodeContext); stop {
+	if stop, code = runStep(telemetry.StepFirst, runner, endHash, ctx, newCodeContext); stop {
 		return code
 	}
 
@@ -257,7 +267,7 @@ func (r *ReverseScopeSequenceRunner) RunSequence(
 
 	startRunContext := c.SecondStageOfReverseScopedScript(scopeFile, newCodeSarif)
 	copyCoverageFromNewStage(coverageArtifactsPath, startRunContext.ResultsDir())
-	if stop, code = runner.RunFunc(startHash, ctx, startRunContext); stop {
+	if stop, code = runStep(telemetry.StepSecond, runner, startHash, ctx, startRunContext); stop {
 		return code
 	}
 
@@ -270,7 +280,8 @@ func (r *ReverseScopeSequenceRunner) RunSequence(
 	if shouldApplyFixes := c.ApplyFixes() || c.Cleanup(); shouldApplyFixes {
 		fixesContext := c.ThirdStageOfReverseScopedScript(scopeFile, newCodeSarif)
 		copyCoverageFromNewStage(coverageArtifactsPath, fixesContext.ResultsDir())
-		if stop, code = runner.RunFunc(endHash, ctx, fixesContext); stop {
+		// the step is named as the fixes it applies, apply or cleanup
+		if stop, code = runStep(c.FixesOption(), runner, endHash, ctx, fixesContext); stop {
 			return code
 		}
 		currentContext = fixesContext
@@ -278,6 +289,28 @@ func (r *ReverseScopeSequenceRunner) RunSequence(
 
 	copyAndSaveReport(currentContext, c)
 	return code
+}
+
+// runStep runs the analysis of a step of the diff, see telemetry.StartIncrementalStep.
+func runStep(
+	step string,
+	runner AnalysisRunner,
+	hash string,
+	ctx context.Context,
+	c corescan.Context,
+) (bool, int) {
+	finished := telemetry.StartIncrementalStep(step)
+	stop, code := runner.RunFunc(hash, ctx, c)
+	finished(code)
+	return stop, code
+}
+
+// scenario is the run scenario of the diff for the statistics.
+func (sa *ScopedAnalyzer) scenario() string {
+	if _, reversed := sa.sequenceRunner.(*ReverseScopeSequenceRunner); reversed {
+		return corescan.RunScenarioReversedScoped
+	}
+	return corescan.RunScenarioScoped
 }
 
 func computeSequenceParams(r *SequenceRunnerBase) (context.Context, corescan.Context, string, string) {

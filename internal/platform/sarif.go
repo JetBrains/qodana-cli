@@ -27,6 +27,7 @@ import (
 
 	"github.com/JetBrains/qodana-cli/internal/platform/msg"
 	"github.com/JetBrains/qodana-cli/internal/platform/qdenv"
+	"github.com/JetBrains/qodana-cli/internal/platform/telemetry"
 	"github.com/JetBrains/qodana-cli/internal/platform/thirdpartyscan"
 	"github.com/JetBrains/qodana-cli/internal/sarif"
 	"github.com/google/uuid"
@@ -39,6 +40,7 @@ const (
 	baselineStateEmpty     = ""          // baselineStateEmpty default baseline state (not set)
 	baselineStateNew       = "new"       // baselineStateNew new baseline state
 	baselineStateUnchanged = "unchanged" // baselineStateUnchanged unchanged baseline state
+	baselineStateAbsent    = "absent"    // baselineStateAbsent absent baseline state
 	extension              = ".sarif.json"
 	qodanaCritical         = "Critical"
 	qodanaHigh             = "High"
@@ -295,6 +297,16 @@ func mergeReports(ch <-chan *sarif.Report) (*sarif.Report, error) {
 	return finalReport, nil
 }
 
+// ReportGuid returns automationDetails.guid of the report in resultsDir, which its linter got as the analysis id, or
+// an empty string: the short report has it without the problems.
+func ReportGuid(resultsDir string) string {
+	report, err := ReadReport(GetShortSarifPath(resultsDir))
+	if err != nil || len(report.Runs) == 0 || report.Runs[0].AutomationDetails == nil {
+		return ""
+	}
+	return report.Runs[0].AutomationDetails.Guid
+}
+
 func RunGUID() string {
 	runGUID := os.Getenv("QODANA_AUTOMATION_GUID")
 	if runGUID == "" {
@@ -343,8 +355,10 @@ func getRuleDescription(report *sarif.Report, ruleId string) string {
 // - can submit problems to BitBucket Code Insights
 func ProcessSarif(sarifPath, analysisId, reportUrl string, printProblems, codeClimate, codeInsights bool) {
 	newProblems := 0
+	baselineStates := map[string]int{}
 	s, err := ReadReport(sarifPath)
 	if err != nil {
+		telemetry.Fail(telemetry.ReasonReportFailed)
 		log.Fatal(err)
 	}
 	var codeClimateIssues = make([]CCIssue, 0)
@@ -364,6 +378,7 @@ func ProcessSarif(sarifPath, analysisId, reportUrl string, printProblems, codeCl
 			if baselineState == baselineStateNew || baselineState == baselineStateEmpty {
 				newProblems++
 			}
+			baselineStates[baselineState]++
 			if len(r.Locations) > 0 && baselineState != baselineStateUnchanged {
 				if codeClimate {
 					codeClimateIssues = append(codeClimateIssues, sarifResultToCodeClimate(&r))
@@ -385,6 +400,7 @@ func ProcessSarif(sarifPath, analysisId, reportUrl string, printProblems, codeCl
 			}
 		}
 	}
+	telemetry.ProblemsFound(baselineStates)
 	if codeClimate {
 		err = writeGlCodeQualityReport(codeClimateIssues, sarifPath)
 		if err != nil {

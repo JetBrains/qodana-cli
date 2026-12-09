@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -47,6 +48,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDockerCliArgs(t *testing.T) {
@@ -411,6 +413,48 @@ func TestCliArgs(t *testing.T) {
 			},
 		},
 		{
+			name:         "--fixes-strategy=none overrides qodana.yaml for new versions",
+			majorVersion: "2023.3",
+			cb: corescan.ContextBuilder{
+				ProjectDir:     projectDir,
+				RepositoryRoot: projectDir,
+				CacheDir:       cacheDir,
+				ResultsDir:     resultsDir,
+				FixesStrategy:  "none",
+				Analyser:       product.JvmLinter.NativeAnalyzer(),
+			},
+			res: []string{
+				filepath.FromSlash("/opt/idea/bin/idea.sh"),
+				"inspect",
+				"qodana",
+				"--fixes-strategy",
+				"none",
+				projectDir,
+				resultsDir,
+			},
+		},
+		{
+			name:         "--cleanup wins over --fixes-strategy=none",
+			majorVersion: "2023.3",
+			cb: corescan.ContextBuilder{
+				ProjectDir:     projectDir,
+				RepositoryRoot: projectDir,
+				CacheDir:       cacheDir,
+				ResultsDir:     resultsDir,
+				Cleanup:        true,
+				FixesStrategy:  "none",
+				Analyser:       product.JvmLinter.NativeAnalyzer(),
+			},
+			res: []string{
+				filepath.FromSlash("/opt/idea/bin/idea.sh"),
+				"inspect",
+				"qodana",
+				"--cleanup",
+				projectDir,
+				resultsDir,
+			},
+		},
+		{
 			name:         "no --config-dir in <251",
 			majorVersion: "2024.3",
 			cb: corescan.ContextBuilder{
@@ -739,7 +783,7 @@ func Test_setDeviceID(t *testing.T) {
 			t.Fatal(err)
 		}
 	}()
-	actualDeviceIdSalt := platform.GetDeviceIdSalt()
+	actualDeviceIdSalt := platform.GetDeviceIdSalt(tmpDir)
 	if _, err := os.Stat(filepath.Join(tmpDir, ".git", "config")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("Case: %s: /tmp/entrypoint/.git/config got created, when it should not", tc)
 	}
@@ -762,7 +806,7 @@ func Test_setDeviceID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	actualDeviceIdSalt = platform.GetDeviceIdSalt()
+	actualDeviceIdSalt = platform.GetDeviceIdSalt(tmpDir)
 	expectedDeviceIdSalt = []string{
 		"200820300000000-a294-0dd1-57f5-9f44b322ff64",
 		"e5c8900956f0df2f18f827245f47f04a",
@@ -774,7 +818,7 @@ func Test_setDeviceID(t *testing.T) {
 
 	tc = "FromQodanaRemoteUrlEnv"
 	t.Setenv("QODANA_REMOTE_URL", "ssh://git@git/repo")
-	actualDeviceIdSalt = platform.GetDeviceIdSalt()
+	actualDeviceIdSalt = platform.GetDeviceIdSalt(tmpDir)
 	expectedDeviceIdSalt = []string{
 		"200820300000000-a294-0dd1-57f5-9f44b322ff64",
 		"e5c8900956f0df2f18f827245f47f04a",
@@ -786,7 +830,7 @@ func Test_setDeviceID(t *testing.T) {
 	tc = "FromEnv"
 	t.Setenv("SALT", "salt")
 	t.Setenv("DEVICEID", "device")
-	actualDeviceIdSalt = platform.GetDeviceIdSalt()
+	actualDeviceIdSalt = platform.GetDeviceIdSalt(tmpDir)
 	expectedDeviceIdSalt = []string{
 		"device",
 		"salt",
@@ -1588,4 +1632,47 @@ func TestPluginProperties_ReceiveYamlCommonPropertyOverrides(t *testing.T) {
 	expected := "-Didea.config.path=.qodana/config/idea"
 	assert.Contains(t, pluginProperties, expected)
 	assert.Contains(t, scanProperties, expected)
+}
+
+// Every revision of a full history in a container is a full analysis, not a diff from the start commit.
+func TestFullHistoryIterationIsNotADiff(t *testing.T) {
+	c := corescan.ContextBuilder{
+		Analyser:    product.JvmLinter.DockerAnalyzer(),
+		ResultsDir:  t.TempDir(),
+		FullHistory: true,
+		Commit:      "0123456789abcdef0123456789abcdef01234567",
+		DiffEnd:     "fedcba9876543210fedcba9876543210fedcba98",
+		Script:      "default",
+	}.Build()
+	assert.Contains(t, GetIdeArgs(c), "--diff-start", "without the iteration the container gets a diff")
+
+	args := GetIdeArgs(c.WithVcsEnvForFullHistoryAnalysisIteration("https://example.com/repo.git", "main", "abc"))
+	assert.NotContains(t, args, "--diff-start")
+	assert.NotContains(t, args, "--diff-end")
+}
+
+// The intermediate runs of a diff must not apply fixesStrategy of qodana.yaml, which the linter reads without
+// an argument.
+func TestIntermediateDiffRunsApplyNoFixes(t *testing.T) {
+	c := corescan.ContextBuilder{
+		ResultsDir: t.TempDir(),
+		LogDir:     t.TempDir(),
+		ApplyFixes: true,
+		Analyser:   product.JvmLinter.NativeAnalyzer(),
+		Prod:       product.Product{Version: "2025.3"},
+	}.Build()
+	for name, stage := range map[string]corescan.Context{
+		"scoped start":       c.FirstStageOfScopedScript("scope"),
+		"reversed-scope new": c.FirstStageOfReverseScopedScript("scope"),
+		"reversed-scope old": c.SecondStageOfReverseScopedScript("scope", "start.sarif.json"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := GetIdeArgs(stage)
+			i := slices.Index(args, "--fixes-strategy")
+			require.NotEqual(t, -1, i, "--fixes-strategy in %v", args)
+			require.Less(t, i+1, len(args), "a value of --fixes-strategy in %v", args)
+			assert.Equal(t, "none", args[i+1])
+			assert.NotContains(t, args, "--apply-fixes")
+		})
+	}
 }
