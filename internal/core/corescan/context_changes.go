@@ -42,15 +42,6 @@ func (c Context) WithEnvExtractedFromOsEnv(key string, value string) Context {
 	return c.withEnv(key, value, false)
 }
 
-func (c Context) BackoffToDefaultAnalysisBecauseOfMissingCommit() Context {
-	c.commit = ""
-	c.diffStart = ""
-	c.diffEnd = ""
-	c.fullHistory = false
-	c.script = ""
-	return c
-}
-
 func (c Context) FirstStageOfScopedScript(scopeFile string) Context {
 	c.script = "scoped:" + scopeFile
 
