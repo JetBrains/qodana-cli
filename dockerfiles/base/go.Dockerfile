@@ -1,5 +1,5 @@
-ARG GO_TAG="1.27-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf"
-ARG NODE_TAG="26-debian13-dev@sha256:2d3072ac40464edf4a088e5eda3be5a2fe270c429da0abb94d7b666bdd87b64b"
+ARG GO_TAG="1.27-debian13-dev@sha256:4f8f4c151b5db4a1500c6bdce24baba3b83a1893876d2388b29834592abd0dea"
+ARG NODE_TAG="26-debian13-dev@sha256:16766375b9d473df999760ff730a4fa327152bf2daf9bb874fc9b6eaa2a1fe66"
 FROM dhi.io/node:$NODE_TAG AS node_base
 FROM dhi.io/golang:$GO_TAG
 

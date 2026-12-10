@@ -1,4 +1,4 @@
-ARG NODE_TAG="26-debian13-dev@sha256:2d3072ac40464edf4a088e5eda3be5a2fe270c429da0abb94d7b666bdd87b64b"
+ARG NODE_TAG="26-debian13-dev@sha256:16766375b9d473df999760ff730a4fa327152bf2daf9bb874fc9b6eaa2a1fe66"
 ARG RUBY_TAG="3.4-debian13-dev"
 
 FROM dhi.io/node:$NODE_TAG AS node_base
