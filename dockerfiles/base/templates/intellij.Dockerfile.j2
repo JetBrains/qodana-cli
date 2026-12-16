@@ -57,7 +57,7 @@ RUN set -ex && \
     update-alternatives --set javac "$JAVA_HOME/bin/javac" && \
     apt-get purge --auto-remove -y gnupg2 && \
     rm -rf /var/cache/apt /var/lib/apt/ /tmp/* "$GNUPGHOME"
-{% if variant == "dotnet" or variant == "poly" %}{% raw %}
+{% if variant == "dotnet" %}{% raw %}
 # Remove the distrusted roots from the NuGet trust lists of the .NET SDK that comes with ReSharperHost (QD-16607), and
 # from those in $DOTNET_ROOT in case the base image predates its removal of emSign Root CS CA - G3. Drop this once the
 # bundled SDK has the fix of https://github.com/dotnet/sdk/issues/56914 (10.0.405 and later).
