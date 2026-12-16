@@ -14,6 +14,38 @@ RUN chmod +x $QODANA_DIST/bin/*.sh $QODANA_DIST/bin/qodana && \
     chmod 777 /etc/passwd && \
     rm -rf /var/cache/apt /var/lib/apt/ /tmp/*
 
+# QD-16607: fail if a pip bundled with the IDE, as a wheel or as a wheel in a zipapp such as virtualenv-py3.pyz, still
+# trusts emSign ECC Root CA - G3 or AAA Certificate Services. The IDE removes them since PY-94501.
+RUN python3 -I - "$QODANA_DIST" <<-"EOF"
+import base64, hashlib, io, os, re, sys, zipfile
+
+distrusted_roots = {
+    "86a1ecba089c4a8d3bbe2734c612ba341d813e043cf9e8a862cd5c57a36bbe6b": "emSign ECC Root CA - G3",
+    "d7a7a0fb5d7e2731d771e9484ebcdef71d5f0c3e0a2948782bc83ee0ea699ef4": "AAA Certificate Services",
+}
+pem = re.compile(rb"-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----", re.S)
+found = []
+
+def scan(name, archive):
+    for member in archive.namelist():
+        if member.endswith((".whl", ".pyz")):
+            scan(f"{name}!{member}", zipfile.ZipFile(io.BytesIO(archive.read(member))))
+        elif member.endswith(".pem"):
+            for body in pem.findall(archive.read(member)):
+                root = distrusted_roots.get(hashlib.sha256(base64.b64decode(b"".join(body.split()))).hexdigest())
+                if root:
+                    found.append(f"{name}!{member}: {root}")
+
+for folder, _, files in os.walk(sys.argv[1]):
+    for file in files:
+        if file.endswith((".whl", ".pyz")):
+            path = os.path.join(folder, file)
+            with zipfile.ZipFile(path) as archive:
+                scan(path, archive)
+if found:
+    sys.exit("Distrusted root CAs in the IDE distribution, use a build with PY-94501:\n" + "\n".join(found))
+EOF
+
 ARG PRIVILEGED="true"
 RUN if [ "$PRIVILEGED" = "true" ]; then \
         apt-get update && \
