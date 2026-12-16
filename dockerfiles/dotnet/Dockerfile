@@ -213,14 +213,13 @@ RUN set -ex && \
     apt-get purge --auto-remove -y gnupg2 && \
     rm -rf /var/cache/apt /var/lib/apt/ /tmp/* "$GNUPGHOME"
 
-# Remove the distrusted roots from the NuGet trust lists of the .NET SDK that comes with ReSharperHost, as the base image
-# does for $DOTNET_ROOT (QD-16607), and fail if a trust list in $DOTNET_ROOT still has one. Drop the removal once the
+# Remove the distrusted roots from the NuGet trust lists of the .NET SDK that comes with ReSharperHost (QD-16607), and
+# from those in $DOTNET_ROOT in case the base image predates its removal of emSign Root CS CA - G3. Drop this once the
 # bundled SDK has the fix of https://github.com/dotnet/sdk/issues/56914 (10.0.405 and later).
 RUN bash <<-"EOF"
     set -euo pipefail
     # emSign ECC Root CA - G3, AAA Certificate Services, emSign Root CS CA - G3
     distrusted_roots=" 86a1ecba089c4a8d3bbe2734c612ba341d813e043cf9e8a862cd5c57a36bbe6b d7a7a0fb5d7e2731d771e9484ebcdef71d5f0c3e0a2948782bc83ee0ea699ef4 f2edaaff3d9b701fb4d14c9f285f8c0bad90fc3bcc1fa07d47f4718edaba34a5 "
-    left=0
     while IFS= read -r -d '' pem; do
         if ! grep -q -- '-----BEGIN CERTIFICATE-----' "$pem"; then
             echo "No PEM certificates in $pem, the trust list format has changed"
@@ -233,14 +232,9 @@ RUN bash <<-"EOF"
         for part in "$parts"/*; do
             fingerprint=$(tr -d '\r' < "$part" | sed -n '/-----BEGIN/,/-----END/{//!p}' | base64 -d | sha256sum | cut -d ' ' -f1)
             if [[ "$distrusted_roots" == *" $fingerprint "* ]]; then
-                if [[ "$pem" == "$QODANA_DIST"/* ]]; then
-                    echo "Removing $fingerprint from $pem"
-                    rm "$part"
-                    removed=1
-                else
-                    echo "$pem trusts $fingerprint, the base image must remove it"
-                    left=1
-                fi
+                echo "Removing $fingerprint from $pem"
+                rm "$part"
+                removed=1
             fi
         done
         if (( removed )); then
@@ -248,7 +242,6 @@ RUN bash <<-"EOF"
         fi
         rm -r "$parts"
     done < <(find "$QODANA_DIST" "$DOTNET_ROOT" -path '*/trustedroots/*.pem' -print0)
-    exit "$left"
 EOF
 
 ARG PRIVILEGED="false"
