@@ -213,6 +213,38 @@ RUN set -ex && \
     apt-get purge --auto-remove -y gnupg2 && \
     rm -rf /var/cache/apt /var/lib/apt/ /tmp/* "$GNUPGHOME"
 
+# Remove ensurepip, and with it the bundled pip wheel that trusts emSign ECC Root CA - G3 and AAA Certificate Services,
+# from the Python of the debuggers that come with the IDE (QD-16607). The debuggers don't use it. The IDE drops it from
+# LLDB since CPP-53072, but GDB still has it.
+RUN bash <<-"EOF"
+    set -euo pipefail
+    mapfile -d '' zips < <(find "$QODANA_DIST" -path '*/lib/python3*.zip' -print0)
+    (( ${#zips[@]} )) || exit 0
+    missing=()
+    for tool in zip unzip; do
+        command -v "$tool" > /dev/null || missing+=("$tool")
+    done
+    if (( ${#missing[@]} )); then
+        apt-get update
+        apt-get install -y --no-install-recommends "${missing[@]}"
+    fi
+    for zip in "${zips[@]}"; do
+        # Not `unzip | grep -q`: grep exits on the first match, and pipefail then fails the pipeline on unzip's SIGPIPE
+        if grep -q '^ensurepip/' <<< "$(unzip -Z1 "$zip")"; then
+            echo "Removing ensurepip from $zip"
+            zip -qd "$zip" 'ensurepip/*'
+        fi
+        if grep -q '^ensurepip/' <<< "$(unzip -Z1 "$zip")"; then
+            echo "$zip still has ensurepip"
+            exit 1
+        fi
+    done
+    if (( ${#missing[@]} )); then
+        apt-get purge --auto-remove -y "${missing[@]}"
+        rm -rf /var/lib/apt/lists/*
+    fi
+EOF
+
 # Remove the distrusted roots from the NuGet trust lists of the .NET SDK that comes with ReSharperHost (QD-16607), and
 # from those in $DOTNET_ROOT in case the base image predates its removal of emSign Root CS CA - G3. Drop this once the
 # bundled SDK has the fix of https://github.com/dotnet/sdk/issues/56914 (10.0.405 and later).
