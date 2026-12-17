@@ -58,7 +58,7 @@ RUN set -ex && \
     update-alternatives --set javac "$JAVA_HOME/bin/javac" && \
     apt-get purge --auto-remove -y gnupg2 && \
     rm -rf /var/cache/apt /var/lib/apt/ /tmp/* "$GNUPGHOME"
-{% if variant == "cpp" or variant == "dotnet" %}{% raw %}
+{% if variant == "cpp" or variant == "dotnet" or variant == "rust" %}{% raw %}
 # Remove ensurepip, and with it the bundled pip wheel that trusts emSign ECC Root CA - G3 and AAA Certificate Services,
 # from the Python of the debuggers that come with the IDE (QD-16607). The debuggers don't use it. The IDE drops it from
 # LLDB since CPP-53072, but GDB still has it.
