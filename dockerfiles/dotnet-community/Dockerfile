@@ -89,9 +89,10 @@ RUN --mount=target=/var/lib/apt/lists,type=cache,sharing=locked \
         fi
     done
 
-    # Remove the distrusted emSign ECC Root CA - G3 and AAA Certificate Services roots from the NuGet trust lists
-    # bundled with the SDKs. Drop this once https://github.com/dotnet/sdk/issues/56914 is fixed.
-    distrusted_roots=" 86a1ecba089c4a8d3bbe2734c612ba341d813e043cf9e8a862cd5c57a36bbe6b d7a7a0fb5d7e2731d771e9484ebcdef71d5f0c3e0a2948782bc83ee0ea699ef4 "
+    # Remove the distrusted emSign ECC Root CA - G3, AAA Certificate Services and emSign Root CS CA - G3 roots from
+    # the NuGet trust lists bundled with the SDKs (QD-16607). The SDKs from 10.0.405 and 11.0.101 no longer have them,
+    # https://github.com/dotnet/sdk/issues/56914, but the 8.0 and 9.0 SDKs still do.
+    distrusted_roots=" 86a1ecba089c4a8d3bbe2734c612ba341d813e043cf9e8a862cd5c57a36bbe6b d7a7a0fb5d7e2731d771e9484ebcdef71d5f0c3e0a2948782bc83ee0ea699ef4 f2edaaff3d9b701fb4d14c9f285f8c0bad90fc3bcc1fa07d47f4718edaba34a5 "
     set +x
     for pem in "$DOTNET_ROOT"/sdk/*/trustedroots/*.pem; do
         if ! grep -q -- '-----BEGIN CERTIFICATE-----' "$pem"; then
