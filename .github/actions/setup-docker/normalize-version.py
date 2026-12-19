@@ -1,5 +1,5 @@
 # /// script
-# requires-python = "==3.15.2"
+# requires-python = "==3.15.3"
 # dependencies = [
 #     "htmllistparse==0.6.1",
 #     "natsort==8.4.0",
