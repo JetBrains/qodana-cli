@@ -27,7 +27,7 @@ dependencies {
     implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     runtimeOnly("ch.qos.logback:logback-classic:1.6.8")
     implementation("org.yaml:snakeyaml:2.7")
-    implementation("org.eclipse.jgit:org.eclipse.jgit:7.8.1.202611041320-r")
+    implementation("org.eclipse.jgit:org.eclipse.jgit:8.0.0.202612020050-r")
     testImplementation(kotlin("test-junit5"))
     testImplementation(kotlin("reflect"))
     testImplementation("org.junit-pioneer:junit-pioneer:2.3.0")
