@@ -14,7 +14,7 @@ require (
 	github.com/mattn/go-isatty v0.0.24
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/otiai10/copy v1.14.1
 	github.com/pterm/pterm v0.12.84
 	github.com/reviewdog/go-bitbucket v0.0.0-20201024094602-708c3f6a7de0
