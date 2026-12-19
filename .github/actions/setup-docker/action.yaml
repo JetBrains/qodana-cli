@@ -10,7 +10,7 @@ runs:
   steps:
     - uses: astral-sh/setup-uv@v10.4.2
       with:
-        version: 0.13.9
+        version: 0.13.15
         # No lockfile for the cache key to follow, so the cache would never refresh.
         enable-cache: false
 
