@@ -1,6 +1,6 @@
-ARG NODE_TAG="26-debian13-dev@sha256:2d3072ac40464edf4a088e5eda3be5a2fe270c429da0abb94d7b666bdd87b64b"
-ARG PHP_TAG="8.6-dev@sha256:b8f5d8db9239f746da50dd04e813bd4902d9de99bd5405050ddf7aaf0e98fce6"
-ARG COMPOSER_TAG="2.11.1"
+ARG NODE_TAG="26-debian13-dev@sha256:35170de8ad8e3c0871c51b3375c08f4b9bdeae18c7c146ab79bbdd983ccb8d8d"
+ARG PHP_TAG="8.6-dev@sha256:a124e5357e6334288a59590ce1baaf1fdc985ed56adc2decb2e537cedce4d10c"
+ARG COMPOSER_TAG="2.11.3"
 FROM dhi.io/node:$NODE_TAG AS node_base
 FROM composer:$COMPOSER_TAG AS composer_base
 FROM dhi.io/php:$PHP_TAG

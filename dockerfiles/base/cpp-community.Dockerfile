@@ -1,4 +1,4 @@
-ARG BASE_TAG="trixie-debian13-dev@sha256:c0157ccf600227f3f7dd2e58136f4b924f32292773284d13496913ca43fd3258"
+ARG BASE_TAG="trixie-debian13-dev@sha256:6aef1f9cfb661b27c46fb0676e82ee544e47a921ca30278091a6c22ec61ed06a"
 FROM dhi.io/debian-base:$BASE_TAG
 ARG CLANG="20"
 
