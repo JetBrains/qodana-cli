@@ -34,7 +34,7 @@ jobs:
         # https://golangci-lint.run/docs/welcome/faq/#why-do-you-have-typecheck-errors
         run: go generate -v ./internal/tooling/...
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.15.0
       - uses: github/codeql-action/init@v4
