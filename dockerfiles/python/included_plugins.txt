@@ -16,6 +16,7 @@ com.intellij.database
 intellij.indexing.shared.core
 intellij.indexing.shared
 Pythonid
+com.intellij.python.classic
 com.jetbrains.pycharm.pro.customization
 com.jetbrains.pycharm.pro.sharedIndexes.bundled
 com.intellij.plugins.dependencyAnalysis

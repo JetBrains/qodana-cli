@@ -13,6 +13,7 @@ hg4idea
 tanvd.grazi
 intellij.indexing.shared.core
 PythonCore
+com.intellij.python.classic
 org.toml.lang
 com.intellij.dev
 com.intellij.modules.json
